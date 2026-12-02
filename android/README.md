@@ -1,4 +1,4 @@
-# 📱 NMAMIT Attendance Tracker — Native Android App (`v1.1.0`)
+# NMAMIT Attendance Tracker — Native Android App (`v1.1.0`)
 
 <p align="center">
   <img src="https://img.shields.io/badge/Version-v1.1.0-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Version v1.1.0" />
@@ -8,14 +8,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Sujal-GS/NMAMIT-Attendance-Tracker/releases/latest"><strong>⬇️ Download Latest Release APK</strong></a>
+  <a href="https://github.com/Sujal-GS/NMAMIT-Attendance-Tracker/releases/latest"><strong>Download Latest Release APK</strong></a>
 </p>
 
 A **standalone, production-ready native Android application** built with **Kotlin** and **Jetpack Compose (Material 3 + Haze Liquid Glass)**. It connects **directly over HTTPS** to the NITTE / NMAMIT University Solutions portal (`studentportal.universitysolutions.in`)—requiring **no external proxy server**—to deliver real-time attendance analytics, multi-day leave planning, CIE/IA mark sheets, offline snapshots, a home screen widget, and background shortage alerts.
 
 ---
 
-## 📸 Screenshots (App & Home Screen Widget)
+## Screenshots (App & Home Screen Widget)
 
 <table>
   <tr>
@@ -50,18 +50,18 @@ A **standalone, production-ready native Android application** built with **Kotli
 
 ---
 
-## 🏗️ Architecture & Key Features
+## Architecture & Key Features
 
-### 🔐 Security & Direct Networking
+### Security & Direct Networking
 - **Direct HTTPS Portal Client:** `OkHttp 4` + `Retrofit 2` + `PortalCookieJar` with Modern TLS and IPv4-first DNS resolution (`NetworkClient.kt`)—eliminates emulator/Wi-Fi IPv6 timeouts and removes any dependency on `server.js`.
 - **Hardware-Backed Credential Vault:** Encrypts saved credentials locally using **AES-256-GCM** backed by **Android KeyStore (`TEE`/`StrongBox`)** (`CryptoManager.kt`) and `DataStore Preferences` (`SessionManager.kt`), enabling automatic silent session recovery.
 - **Captcha-Protected Portal Login:** Fetches and refreshes portal captchas directly from the university portal.
 
-### 🎨 Liquid Glass UI & Navigation
+### Liquid Glass UI & Navigation
 - **Apple Liquid Glass Design:** Pure dark `#000000` canvas with real-time backdrop blur (`dev.chrisbanes.haze:haze:1.3.1`), frosted glass cards, collapsible header, and a floating iOS-style bottom dock.
 - **Smooth `HorizontalPager` + Pull-to-Refresh:** Swipe or tap between all 4 tabs, with `GlassPullToRefreshBox` enabled across Calendar, Planner, Matrix, and IA Marks.
 
-### 📊 Four Interactive Dashboard Tabs
+### Four Interactive Dashboard Tabs
 1. **Calendar Log (`CalendarTab.kt`):**
    - Interactive monthly grid with `Present`, `Partial`, and `Absent` status indicators and monthly attendance stats.
    - Tapping any date smoothly auto-scrolls (`animateScrollBy`) to the period-by-period timetable log.
@@ -76,7 +76,7 @@ A **standalone, production-ready native Android application** built with **Kotli
 4. **IA Marks / CIE (`IaMarksTab.kt`):**
    - Summary hero card (`AVG CIE /50`, evaluated courses, highest score) with toggleable **Cards View** and **Full Table** modes, plus `< 20/50` low-CIE warning indicators.
 
-### ⚡ Offline, Widgets, Alerts & Updates
+### Offline, Widgets, Alerts & Updates
 - **Offline Snapshot Cache (`OfflineCacheManager.kt`):** Saves attendance, calendar months, heatmap, and IA marks to internal JSON snapshots so the app opens instantly even without internet, showing `SYNCED` vs `CACHED` status in the header.
 - **Jetpack Glance Home Screen Widget (`AttendanceWidget.kt`):** Displays an overall summary header (aggregate %, attended/conducted ratio, safe skip/recovery margin, sync time) plus a scrollable **subject-by-subject attendance list** showing every course's attended/conducted classes, percentage, and per-subject bunk/recovery buffer directly on your home screen.
 - **WorkManager Shortage Alerts (`AttendanceSyncWorker.kt`, `AlertScheduler.kt`):** Periodic 12-hour background sync refreshes widget data and fires notifications when any subject drops below critical thresholds.
@@ -84,7 +84,7 @@ A **standalone, production-ready native Android application** built with **Kotli
 
 ---
 
-## 🚀 Building & Running in Android Studio
+## Building & Running in Android Studio
 
 ### Prerequisites
 - **Android Studio:** Ladybug / Meerkat or newer (supports AGP `8.13.2`)
@@ -108,7 +108,7 @@ A **standalone, production-ready native Android application** built with **Kotli
 
 ---
 
-## 📂 Project Directory Structure
+## Project Directory Structure
 
 ```
 android/

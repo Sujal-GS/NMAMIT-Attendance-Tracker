@@ -1,4 +1,4 @@
-# 🎓 NMAMIT Attendance Tracker
+# NMAMIT Attendance Tracker
 
 <p align="center">
   <img src="https://img.shields.io/badge/Android%20App-v1.1.0-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android App v1.1.0" />
@@ -12,28 +12,28 @@
 </p>
 
 <p align="center">
-  <strong>Available on Web (PWA) & as a Dedicated, Fully Functional Native Android App</strong><br />
-  <a href="https://github.com/Sujal-GS/NMAMIT-Attendance-Tracker/releases/latest"><strong>⬇️ Download Latest Android APK (v1.1.0)</strong></a> ·
-  <a href="android/README.md"><strong>📱 Android App Documentation</strong></a>
+  <strong>Available on Web (PWA) &amp; as a Dedicated, Fully Functional Native Android App</strong><br />
+  <a href="https://github.com/Sujal-GS/NMAMIT-Attendance-Tracker/releases/latest"><strong>Download Latest Android APK (v1.1.0)</strong></a> ·
+  <a href="android/README.md"><strong>Android App Documentation</strong></a>
 </p>
 
 ---
 
-## 📖 Overview
+## Overview
 
 **NMAMIT Attendance Tracker** is a next-generation, high-performance academic intelligence platform designed specifically for students of **NMAMIT / Nitte Deemed to be University**. It interfaces securely with the University Solutions student portal (`studentportal.universitysolutions.in`) to transform raw, tabular attendance and CIE records into rich, actionable visualizations, predictive simulations, and semester analytics.
 
 The project ships in **two complete, production-ready platforms**:
-1. **📱 Dedicated Native Android App (`android/`, v1.1.0):** A standalone Kotlin + Jetpack Compose application with an Apple-inspired Liquid Glass UI, direct HTTPS portal syncing (no intermediate proxy server required), hardware-backed Android KeyStore AES-256-GCM encryption, offline snapshot caching, a Jetpack Glance home screen widget, and automated background shortage alerts.
-2. **🌐 Web App & PWA (`public/`, `server.js`):** A responsive Glassmorphic web dashboard with Three.js dynamic beams, Attendance Wrapped story cards, and stateless AES-256-GCM Express proxy deployed on Vercel.
+1. **Dedicated Native Android App (`android/`, v1.1.0):** A standalone Kotlin + Jetpack Compose application with an Apple-inspired Liquid Glass UI, direct HTTPS portal syncing (no intermediate proxy server required), hardware-backed Android KeyStore AES-256-GCM encryption, offline snapshot caching, a Jetpack Glance home screen widget, and automated background shortage alerts.
+2. **Web App & PWA (`public/`, `server.js`):** A responsive Glassmorphic web dashboard with Three.js dynamic beams, Attendance Wrapped story cards, and stateless AES-256-GCM Express proxy deployed on Vercel.
 
 ---
 
-## 📱 Native Android App (v1.1.0 — Production Ready)
+## Native Android App (v1.1.0 — Production Ready)
 
 > **No backend server required:** The Android app communicates directly with `studentportal.universitysolutions.in` over Modern TLS with an IPv4-first DNS resolver and persistent session cookie jar, while storing credentials locally inside hardware-backed Android KeyStore (`TEE`/`StrongBox`).
 
-### 📸 Android App & Home Screen Widget Screenshots
+### Android App & Home Screen Widget Screenshots
 
 <table>
   <tr>
@@ -66,63 +66,63 @@ The project ships in **two complete, production-ready platforms**:
 
 > **Includes a Native Home Screen Widget:** Pin the **NMAMIT Attendance** widget directly to your Android home screen for instant, scrollable subject-by-subject attendance %, safe skip buffers, and recovery counts without opening the app.
 
-### ✨ Android App Highlights
+### Android App Highlights
 
 - **Apple Liquid Glass UI (`Haze 1.3.1` + Compose Material 3):** Pure dark `#000000` canvas with real-time frosted glass cards, collapsible header, floating iOS-style bottom dock, smooth `HorizontalPager` tab switching, and **Pull-to-Refresh** (`GlassPullToRefreshBox`) across all 4 tabs.
-- **📅 Calendar Log:** Interactive month calendar with per-day attendance dots (`Present`, `Partial`, `Absent`), monthly totals, and smooth animated auto-scroll straight to the selected date's period-by-period timetable breakdown.
-- **🧮 Subject Planner & Multi-Day Leave Simulator:**
+- **Calendar Log:** Interactive month calendar with per-day attendance dots (`Present`, `Partial`, `Absent`), monthly totals, and smooth animated auto-scroll straight to the selected date's period-by-period timetable breakdown.
+- **Subject Planner & Multi-Day Leave Simulator:**
   - Switchable target thresholds: **75% (Min)**, **85% (Optimal)**, and **90% (Distinction)** with exact safe skip buffers and consecutive recovery class counts.
   - Sort by **Lowest %**, **Least Bunk Buffer**, or filter **Below Target** subjects.
   - **Absent Dates & Local Condonation Tags:** Inspect missed dates per subject and locally tag absences as *Medical*, *Duty / Event*, or *Wrong Mark* with notes to preview your corrected percentage alongside the official portal percentage.
   - **What-If Sandbox:** Toggle between **Quick Sim** (per-subject or aggregate +/- classes) and **Leave Planner** (multi-day leave impact calculator).
-- **🟩 Activity Matrix:** GitHub-style semester contribution heatmap with **Auto Sem**, **Odd (Aug–Dec)**, and **Even (Jan–Jun)** window pills, subject filtering, attendance streak stats, and day-of-week / monthly trend charts.
-- **📊 CIE / IA Marks Sheet:** Summary hero card (`AVG CIE /50`, evaluated courses, top score), toggleable **Cards View** and **Full Table** layouts, and low-CIE (`< 20/50`) warning badges.
-- **💾 Offline Snapshot Cache:** Persists your last synced attendance, calendar months, heatmap, and IA marks locally (`OfflineCacheManager`) for instant startup and offline viewing with clear `SYNCED` / `CACHED` status indicators.
-- **🧩 Jetpack Glance Home Screen Widget:** Displays a compact overall summary header (`%`, total attended/conducted, safe bunk/recovery buffer, sync time) alongside a scrollable **subject-by-subject attendance list** with color-coded percentages and per-subject bunk/recovery margins right on your home screen.
-- **🔔 WorkManager Shortage Alerts:** Optional 12-hour background sync (`AttendanceSyncWorker`) that refreshes widget data and sends notifications if any subject drops below 85% / 75%.
-- **🔄 In-App GitHub Release Updater:** Checks `Sujal-GS/NMAMIT-Attendance-Tracker` releases on startup and prompts with release notes and direct APK download when a new version is published.
+- **Activity Matrix:** GitHub-style semester contribution heatmap with **Auto Sem**, **Odd (Aug–Dec)**, and **Even (Jan–Jun)** window pills, subject filtering, attendance streak stats, and day-of-week / monthly trend charts.
+- **CIE / IA Marks Sheet:** Summary hero card (`AVG CIE /50`, evaluated courses, top score), toggleable **Cards View** and **Full Table** layouts, and low-CIE (`< 20/50`) warning badges.
+- **Offline Snapshot Cache:** Persists your last synced attendance, calendar months, heatmap, and IA marks locally (`OfflineCacheManager`) for instant startup and offline viewing with clear `SYNCED` / `CACHED` status indicators.
+- **Jetpack Glance Home Screen Widget:** Displays a compact overall summary header (`%`, total attended/conducted, safe bunk/recovery buffer, sync time) alongside a scrollable **subject-by-subject attendance list** with color-coded percentages and per-subject bunk/recovery margins right on your home screen.
+- **WorkManager Shortage Alerts:** Optional 12-hour background sync (`AttendanceSyncWorker`) that refreshes widget data and sends notifications if any subject drops below 85% / 75%.
+- **In-App GitHub Release Updater:** Checks `Sujal-GS/NMAMIT-Attendance-Tracker` releases on startup and prompts with release notes and direct APK download when a new version is published.
 
-👉 **See [`android/README.md`](android/README.md) for the full Android architecture, directory layout, and Android Studio build guide.**
+See [`android/README.md`](android/README.md) for the full Android architecture, directory layout, and Android Studio build guide.
 
 ---
 
-## 🌟 Core Web / PWA Features
+## Core Web / PWA Features
 
-### 📅 1. Interactive Calendar & Timetable Matrix
+### 1. Interactive Calendar & Timetable Matrix
 - **Day-by-Day Inspection:** Navigate across months to inspect class-by-class attendance records with detailed subject codes, timestamps, and status indicators (`Present`, `Absent`, `Holiday`).
 - **Client-Side Session Caching:** Accelerates repeat visits using structured `sessionStorage` caching (`att_month_YYYY-MM`), reducing network overhead by up to 80%.
 
-### 🟩 2. GitHub-Style Contribution Heatmap
+### 2. GitHub-Style Contribution Heatmap
 - **Semester-Calibrated Grid:** Automatically maps attendance across a 22-week span beginning from the semester start (August).
 - **Streak & Consistency Analytics:** Computes continuous attendance streaks, current streak velocity, and active attendance density.
 - **Progressive Batch Ingestion:** Fetches historical months asynchronously in parallel pairs with intelligent date boundaries, skipping non-instructional Sundays and future dates.
 
-### 🎯 3. What-If Attendance Simulator & Margin Calculator
+### 3. What-If Attendance Simulator & Margin Calculator
 - **Bunk Budget Calculator:** Instantly calculates the exact number of classes you can afford to miss while staying safely above the mandatory 85% or 75% thresholds.
 - **Recovery Class Planner:** Determines precisely how many consecutive classes you must attend to recover from a low attendance percentage.
 - **Interactive Sandbox:** Adjust sliders for individual subjects to project future semester attendance outcomes before making decisions.
 
-### 🚨 4. Danger Radar & Analytics
+### 4. Danger Radar & Analytics
 - **Early-Warning System:** Flags subjects nearing or below critical attendance limits (75% / 85%) with visual severity indicators.
 - **Day-of-Week DNA:** Visualizes attendance patterns by weekday (Monday–Saturday) to identify behavioral trends.
 - **Subject Leaderboard:** Ranks subjects from highest to lowest attendance with individual margin indicators.
 
-### 🏆 5. Attendance Wrapped (Semester Story Recap)
+### 5. Attendance Wrapped (Semester Story Recap)
 - **Spotify-Style 9:16 Story Card:** Generates a personalized, downloadable recap card showcasing your attendance tier, total hours attended, top subject, and streak records.
-- **Archetype Persona Badges:** Classifies attendance behavior into fun student personas (*"Attendance Overachiever"*, *"Calculated Gambler"*, *"Danger Zone Navigator"*).
+- **Archetype Persona Badges:** Classifies attendance behavior into student personas (*"Attendance Overachiever"*, *"Calculated Gambler"*, *"Danger Zone Navigator"*).
 - **One-Tap Share & Download:** Native HTML5 Canvas rendering for instant sharing on WhatsApp, Instagram, and LinkedIn.
 
-### 📱 6. Progressive Web App (PWA)
+### 6. Progressive Web App (PWA)
 - **Zero-Friction Installation:** Fully installable as a standalone app on iOS, Android, macOS, and Windows.
 - **Offline-First Resilience:** Integrated Service Worker caches application assets, themes, and WebGL modules for instant boot times.
 - **Standalone Auto-Detection:** Automatically hides redundant install prompts when running inside native app wrappers or standalone display mode.
 
-### 🎨 7. Three.js WebGL Dynamic Beams Background
+### 7. Three.js WebGL Dynamic Beams Background
 - Custom hardware-accelerated WebGL ambient light beams and particle physics responding dynamically to user interaction.
 
 ---
 
-## 🏗️ System Architecture
+## System Architecture
 
 ```mermaid
 flowchart TD
@@ -168,7 +168,7 @@ flowchart TD
 
 ---
 
-## 🛡️ Cyber Security Engineering
+## Cyber Security Engineering
 
 As a project engineered by students from the **Department of Cyber Security**, security and student privacy are baked into every layer of both the Android and Web architectures:
 
@@ -187,7 +187,7 @@ As a project engineered by students from the **Department of Cyber Security**, s
 
 ---
 
-## 🧮 Mathematical Formulations
+## Mathematical Formulations
 
 ### 1. Bunk Budget Calculation (Target Attendance $T$)
 To find how many additional classes ($B$) can be skipped while maintaining attendance $\ge T$ (where $T = 0.75$, $0.85$, or $0.90$):
@@ -207,7 +207,7 @@ $$\text{Recovery Classes } R = \left\lceil \frac{(T \times C) - A}{1 - T} \right
 
 ---
 
-## 📁 Repository Structure
+## Repository Structure
 
 ```
 ├── android/                     # Native Kotlin + Jetpack Compose Android App (v1.1.0)
@@ -229,7 +229,7 @@ $$\text{Recovery Classes } R = \left\lceil \frac{(T \times C) - A}{1 - T} \right
 
 ---
 
-## 🔌 Web API Endpoint Reference
+## Web API Endpoint Reference
 
 | Method | Route | Description |
 |---|---|---|
@@ -242,7 +242,7 @@ $$\text{Recovery Classes } R = \left\lceil \frac{(T \times C) - A}{1 - T} \right
 
 ---
 
-## 🚀 Local Development (Web App)
+## Local Development (Web App)
 
 ### Prerequisites
 - **Node.js**: v18.0.0 or higher
@@ -268,7 +268,7 @@ npm run dev
 
 ---
 
-## ☁️ Deployment to Vercel
+## Deployment to Vercel
 
 The web application is architected natively for **Vercel Serverless Functions**:
 
@@ -280,7 +280,7 @@ The web application is architected natively for **Vercel Serverless Functions**:
 
 ---
 
-## 👨‍💻 Engineering Team
+## Engineering Team
 
 <div align="center">
   <table>
@@ -307,6 +307,6 @@ The web application is architected natively for **Vercel Serverless Functions**:
 
 ---
 
-## 📄 License
+## License
 
 This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
