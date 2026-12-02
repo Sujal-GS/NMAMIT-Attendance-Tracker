@@ -47,8 +47,16 @@ class SessionManager(private val context: Context) {
     }
 
     private val gson = Gson()
-    private val excusedMapType = object : TypeToken<Map<String, ExcusedAbsenceTag>>() {}.type
-    private val creditsMapType = object : TypeToken<Map<String, Int>>() {}.type
+    private val excusedMapType = TypeToken.getParameterized(
+        Map::class.java,
+        String::class.java,
+        ExcusedAbsenceTag::class.java
+    ).type
+    private val creditsMapType = TypeToken.getParameterized(
+        Map::class.java,
+        String::class.java,
+        Int::class.javaObjectType
+    ).type
 
     val sessionIdFlow: Flow<String?> = context.dataStore.data.map { prefs ->
         prefs[KEY_SESSION_ID]

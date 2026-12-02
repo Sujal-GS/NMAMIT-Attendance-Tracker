@@ -1,7 +1,13 @@
 # Proguard / R8 rules for NMAMIT Attendance Tracker
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 
-# Keep Gson models & SerializedName fields
+# Keep Gson generic type signatures, TypeTokens, adapters, & models (R8 full mode)
+-keep class com.google.gson.reflect.TypeToken { *; }
+-keep class * extends com.google.gson.reflect.TypeToken
+-keep class * implements com.google.gson.TypeAdapter
+-keep class * implements com.google.gson.TypeAdapterFactory
+-keep class * implements com.google.gson.JsonSerializer
+-keep class * implements com.google.gson.JsonDeserializer
 -keepclassmembers class * {
     @com.google.gson.annotations.SerializedName <fields>;
 }
