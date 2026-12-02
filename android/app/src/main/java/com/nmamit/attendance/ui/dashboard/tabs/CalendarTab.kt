@@ -2,6 +2,7 @@ package com.nmamit.attendance.ui.dashboard.tabs
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
@@ -16,8 +17,10 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -41,6 +44,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nmamit.attendance.data.model.DailyClassRecord
 import com.nmamit.attendance.data.model.DayAttendanceSummary
+import com.nmamit.attendance.ui.components.GlassPullToRefreshBox
 import com.nmamit.attendance.ui.components.GlassSubCard
 import com.nmamit.attendance.ui.components.LiquidGlassCard
 import com.nmamit.attendance.ui.components.SectionTag
@@ -55,11 +60,15 @@ import com.nmamit.attendance.ui.components.bouncyClickable
 import com.nmamit.attendance.ui.components.fluidEnter
 import com.nmamit.attendance.ui.dashboard.DashboardUiState
 import com.nmamit.attendance.ui.theme.*
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 
+private val SmoothScrollEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 private val PillShape = RoundedCornerShape(50)
 private val DayCellShape = RoundedCornerShape(9.dp)
 private val NavButtonBorder = Brush.verticalGradient(
@@ -75,10 +84,12 @@ private val CellStatusAbsentBorder = Rose.copy(alpha = 0.24f)
 @Composable
 fun CalendarTab(
     uiState: DashboardUiState,
+    getHeaderUncollapsedPx: () -> Float = { 0f },
     onPrevMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onGoToday: () -> Unit,
-    onSelectDate: (String) -> Unit
+    onSelectDate: (String) -> Unit,
+    onRefreshCalendar: () -> Unit
 ) {
     val year = uiState.calYear
     val month = uiState.calMonth
@@ -120,7 +131,18 @@ fun CalendarTab(
     )
 
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    var scrollToLogJob by remember { mutableStateOf<Job?>(null) }
+
+    GlassPullToRefreshBox(
+        isLoading = uiState.isCalendarLoading || uiState.isDailyLoading,
+        onRefresh = onRefreshCalendar,
+        modifier = Modifier.fillMaxSize()
+    ) {
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = navBottom + 92.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -315,7 +337,57 @@ fun CalendarTab(
                             month = targetYm.monthValue,
                             selectedDate = uiState.selectedDate,
                             monthData = targetData,
-                            onSelectDate = onSelectDate
+                            onSelectDate = { dateStr ->
+                                onSelectDate(dateStr)
+                                scrollToLogJob?.cancel()
+                                scrollToLogJob = coroutineScope.launch {
+                                    // Allow 1-2 frames for selected day classes to trigger layout
+                                    delay(32L)
+                                    val layoutInfo = listState.layoutInfo
+                                    val topGapPx = with(density) { 8.dp.toPx() }
+                                    val spacingPx = with(density) { 16.dp.toPx() }
+                                    val headerUncollapsed = getHeaderUncollapsedPx()
+                                    val item0 = layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }
+                                    val item1 = layoutInfo.visibleItemsInfo.firstOrNull { it.index == 1 }
+
+                                    val desiredLazy = when {
+                                        item1 != null -> (item1.offset - topGapPx).coerceAtLeast(0f)
+                                        item0 != null -> (item0.offset + item0.size + spacingPx - topGapPx).coerceAtLeast(0f)
+                                        else -> 0f
+                                    }
+                                    val maxLazy = if (item1 != null) {
+                                        (item1.offset + item1.size + layoutInfo.afterContentPadding - layoutInfo.viewportEndOffset)
+                                            .coerceAtLeast(0)
+                                            .toFloat()
+                                    } else {
+                                        desiredLazy
+                                    }
+                                    val lazyDelta = minOf(desiredLazy, maxLazy)
+                                    val totalDelta = (headerUncollapsed + lazyDelta).coerceAtLeast(0f)
+                                    if (totalDelta > 4f) {
+                                        listState.animateScrollBy(
+                                            value = totalDelta,
+                                            animationSpec = tween(durationMillis = 520, easing = SmoothScrollEasing)
+                                        )
+                                    }
+                                    // Gentle settle if DailyTimetableCard expanded during AnimatedContent
+                                    val postInfo = listState.layoutInfo
+                                    val postItem1 = postInfo.visibleItemsInfo.firstOrNull { it.index == 1 }
+                                    if (postItem1 != null) {
+                                        val extraMax = (postItem1.offset + postItem1.size + postInfo.afterContentPadding - postInfo.viewportEndOffset)
+                                            .coerceAtLeast(0)
+                                            .toFloat()
+                                        val extraToTop = (postItem1.offset - topGapPx).coerceAtLeast(0f)
+                                        val settleDelta = minOf(extraMax, extraToTop)
+                                        if (settleDelta > 6f) {
+                                            listState.animateScrollBy(
+                                                value = settleDelta,
+                                                animationSpec = tween(durationMillis = 220, easing = SmoothScrollEasing)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         )
                     }
                 }
@@ -346,6 +418,7 @@ fun CalendarTab(
                 isLoading = uiState.isDailyLoading
             )
         }
+    }
     }
 }
 

@@ -19,8 +19,12 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -796,4 +800,44 @@ fun GlassSelectDropdown(
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GlassPullToRefreshBox(
+    isLoading: Boolean,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    var userRefreshing by remember { mutableStateOf(false) }
+    LaunchedEffect(userRefreshing, isLoading) {
+        if (userRefreshing && !isLoading) {
+            kotlinx.coroutines.delay(250L)
+            userRefreshing = false
+        }
+    }
+
+    val pullState = rememberPullToRefreshState()
+    PullToRefreshBox(
+        isRefreshing = userRefreshing,
+        onRefresh = {
+            if (!userRefreshing) {
+                userRefreshing = true
+                onRefresh()
+            }
+        },
+        state = pullState,
+        modifier = modifier,
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = pullState,
+                isRefreshing = userRefreshing,
+                modifier = Modifier.align(Alignment.TopCenter),
+                containerColor = GlassCardSolid,
+                color = Foreground
+            )
+        },
+        content = content
+    )
 }

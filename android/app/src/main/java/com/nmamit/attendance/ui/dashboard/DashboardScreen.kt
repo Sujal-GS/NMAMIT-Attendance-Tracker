@@ -1,6 +1,11 @@
 package com.nmamit.attendance.ui.dashboard
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.AnimationState
@@ -53,12 +58,14 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nmamit.attendance.data.model.StudentInfo
 import com.nmamit.attendance.ui.components.GlassSubCard
@@ -71,6 +78,7 @@ import com.nmamit.attendance.ui.dashboard.tabs.CalendarTab
 import com.nmamit.attendance.ui.dashboard.tabs.IaMarksTab
 import com.nmamit.attendance.ui.dashboard.tabs.SubjectPlannerTab
 import com.nmamit.attendance.ui.theme.*
+import com.nmamit.attendance.worker.AlertScheduler
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -130,9 +138,35 @@ fun DashboardScreen(
     onLogout: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val hazeState = remember { HazeState() }
     val hasModalOpen = uiState.absentModalSubject != null
     val isSyncing = uiState.isCalendarLoading || uiState.isSummaryLoading || uiState.isIaLoading || uiState.isHeatmapLoading
+
+    val notifPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            viewModel.setShortageAlertsEnabled(true)
+            AlertScheduler.syncSchedule(context, true)
+        }
+    }
+
+    val toggleAlerts: () -> Unit = {
+        if (uiState.shortageAlertsEnabled) {
+            viewModel.setShortageAlertsEnabled(false)
+            AlertScheduler.syncSchedule(context, false)
+        } else {
+            val needsRuntimePerm = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            if (needsRuntimePerm) {
+                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                viewModel.setShortageAlertsEnabled(true)
+                AlertScheduler.syncSchedule(context, true)
+            }
+        }
+    }
 
     LaunchedEffect(uiState.sessionExpired) {
         if (uiState.sessionExpired) {
@@ -269,6 +303,10 @@ fun DashboardScreen(
                                 studentInfo = uiState.studentInfo,
                                 isDemo = uiState.isDemo,
                                 isSyncing = isSyncing,
+                                lastSyncedAtMs = uiState.lastSyncedAtMs,
+                                isShowingCachedData = uiState.isShowingCachedData,
+                                shortageAlertsEnabled = uiState.shortageAlertsEnabled,
+                                onToggleAlerts = toggleAlerts,
                                 onSync = { viewModel.syncAllData() },
                                 onLogout = onLogout
                             )
@@ -298,10 +336,17 @@ fun DashboardScreen(
                                     DashboardTab.CALENDAR -> {
                                         CalendarTab(
                                             uiState = uiState,
+                                            getHeaderUncollapsedPx = {
+                                                (headerState.heightPx + headerState.offsetPx).coerceAtLeast(0f)
+                                            },
                                             onPrevMonth = { viewModel.prevMonth() },
                                             onNextMonth = { viewModel.nextMonth() },
                                             onGoToday = { viewModel.goToday() },
-                                            onSelectDate = { viewModel.selectDate(it) }
+                                            onSelectDate = { viewModel.selectDate(it) },
+                                            onRefreshCalendar = {
+                                                viewModel.loadCalendarMonth(uiState.calYear, uiState.calMonth, forceRefresh = true)
+                                                viewModel.loadDailyClasses(uiState.selectedDate)
+                                            }
                                         )
                                     }
 
@@ -310,6 +355,8 @@ fun DashboardScreen(
                                             uiState = uiState,
                                             onTargetChanged = { viewModel.setTargetPercent(it) },
                                             onSearchChanged = { viewModel.setSearchQuery(it) },
+                                            onPlannerSortChanged = { viewModel.setPlannerSort(it) },
+                                            onToggleFilterBelowTarget = { viewModel.togglePlannerFilterBelowTarget() },
                                             onSimulateSubject = { code, att, cond ->
                                                 viewModel.simulateSubject(code, att, cond)
                                             },
@@ -334,7 +381,9 @@ fun DashboardScreen(
                                                 viewModel.getFilteredDayStats(dateStr, sub)
                                             },
                                             onSelectSubjectFilter = { viewModel.setHeatmapSubjectFilter(it) },
-                                            onJumpToDate = { viewModel.jumpToDateInCalendar(it) }
+                                            onSelectSemesterTerm = { viewModel.setSemesterTerm(it) },
+                                            onJumpToDate = { viewModel.jumpToDateInCalendar(it) },
+                                            onRefreshMatrix = { viewModel.loadSemesterHeatmap(forceRefresh = true) }
                                         )
                                     }
 
@@ -405,6 +454,9 @@ fun DashboardScreen(
                 AbsentDatesModal(
                     subject = subject,
                     records = uiState.absentModalRecords,
+                    excusedTags = uiState.excusedTags,
+                    onToggleTag = { rec, cat -> viewModel.toggleAbsenceTag(rec, cat) },
+                    onUpdateNote = { rec, note -> viewModel.updateAbsenceNote(rec, note) },
                     onJumpToDate = { viewModel.jumpToDateInCalendar(it) },
                     onDismiss = { viewModel.closeAbsentModal() }
                 )
@@ -418,6 +470,10 @@ private fun LiquidAppHeader(
     studentInfo: StudentInfo?,
     isDemo: Boolean,
     isSyncing: Boolean,
+    lastSyncedAtMs: Long?,
+    isShowingCachedData: Boolean,
+    shortageAlertsEnabled: Boolean,
+    onToggleAlerts: () -> Unit,
     onSync: () -> Unit,
     onLogout: () -> Unit
 ) {
@@ -455,6 +511,20 @@ private fun LiquidAppHeader(
         }
     }
 
+    val freshnessLabel = remember(lastSyncedAtMs, isShowingCachedData) {
+        if (lastSyncedAtMs == null) null
+        else {
+            val mins = ((System.currentTimeMillis() - lastSyncedAtMs) / 60_000L).coerceAtLeast(0L)
+            val ago = when {
+                mins < 1L -> "just now"
+                mins < 60L -> "${mins}m ago"
+                mins < 1440L -> "${mins / 60L}h ago"
+                else -> "${mins / 1440L}d ago"
+            }
+            if (isShowingCachedData) "OFFLINE CACHE • $ago" else "SYNCED • $ago"
+        }
+    }
+
     LiquidGlassCard(
         cornerRadius = 18.dp,
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
@@ -464,34 +534,54 @@ private fun LiquidAppHeader(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "NMAMIT Attendance Tracker",
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.2).sp,
-                    color = Foreground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (isDemo) {
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(PillShape)
-                            .background(GlassSubCardBg)
-                            .border(1.dp, GlassBorder, PillShape)
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "NMAMIT Attendance",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.2).sp,
+                        color = Foreground,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (isDemo) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(PillShape)
+                                .background(GlassSubCardBg)
+                                .border(1.dp, GlassBorder, PillShape)
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "DEMO",
+                                fontSize = 9.sp,
+                                fontFamily = AppMonoFont,
+                                fontWeight = FontWeight.Bold,
+                                color = Foreground
+                            )
+                        }
+                    }
+                }
+                if (freshnessLabel != null) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(5.dp)
+                                .clip(CircleShape)
+                                .background(if (isShowingCachedData) Amber else Emerald)
+                        )
+                        Spacer(modifier = Modifier.width(5.dp))
                         Text(
-                            text = "DEMO",
-                            fontSize = 9.sp,
+                            text = freshnessLabel,
+                            fontSize = 9.5.sp,
                             fontFamily = AppMonoFont,
-                            fontWeight = FontWeight.Bold,
-                            color = Foreground
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isShowingCachedData) Amber else ForegroundMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -503,6 +593,12 @@ private fun LiquidAppHeader(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                CircularHeaderActionButton(
+                    icon = if (shortageAlertsEnabled) Icons.Default.NotificationsActive else Icons.Default.NotificationsNone,
+                    contentDescription = if (shortageAlertsEnabled) "Shortage Alerts On" else "Enable Shortage Alerts",
+                    tint = if (shortageAlertsEnabled) Emerald else ForegroundMuted,
+                    onClick = onToggleAlerts
+                )
                 SyncHeaderActionButton(
                     isSyncing = isSyncing,
                     onClick = onSync

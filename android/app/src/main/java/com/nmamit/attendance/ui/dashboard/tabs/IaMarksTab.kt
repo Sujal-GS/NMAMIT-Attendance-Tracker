@@ -19,6 +19,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -30,7 +31,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nmamit.attendance.data.model.IAMarkItem
 import com.nmamit.attendance.ui.components.GlassPillBadge
+import com.nmamit.attendance.ui.components.GlassPullToRefreshBox
 import com.nmamit.attendance.ui.components.GlassSubCard
 import com.nmamit.attendance.ui.components.LiquidGlassCard
 import com.nmamit.attendance.ui.components.bouncyClickable
@@ -65,8 +70,14 @@ fun IaMarksTab(
     onRefreshIa: () -> Unit
 ) {
     val marks = uiState.iaMarks
+    var viewMode by rememberSaveable { mutableStateOf("Cards") }
 
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    GlassPullToRefreshBox(
+        isLoading = uiState.isIaLoading,
+        onRefresh = onRefreshIa,
+        modifier = Modifier.fillMaxSize()
+    ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = navBottom + 92.dp),
@@ -89,22 +100,41 @@ fun IaMarksTab(
                     placementSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
                 ),
                 subjectCount = marks.size,
+                viewMode = viewMode,
                 isLoading = uiState.isIaLoading,
+                onViewModeChanged = { viewMode = it },
                 onRefreshIa = onRefreshIa
             )
         }
 
-        item(key = "ia_table", contentType = "ia_table") {
-            IaTableCard(
-                modifier = Modifier.animateItem(
-                    fadeInSpec = tween(220),
-                    placementSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
-                ),
-                marks = marks,
-                isLoading = uiState.isIaLoading,
-                iaError = uiState.iaError
-            )
+        if (viewMode == "Table" || marks.isEmpty()) {
+            item(key = "ia_table", contentType = "ia_table") {
+                IaTableCard(
+                    modifier = Modifier.animateItem(
+                        fadeInSpec = tween(220),
+                        placementSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
+                    ),
+                    marks = marks,
+                    isLoading = uiState.isIaLoading,
+                    iaError = uiState.iaError
+                )
+            }
+        } else {
+            itemsIndexed(
+                items = marks,
+                key = { idx, item -> "${item.displaySubCode}_${item.displaySubName}_$idx" },
+                contentType = { _, _ -> "ia_course_card" }
+            ) { _, item ->
+                IaCourseCard(
+                    modifier = Modifier.animateItem(
+                        fadeInSpec = tween(220),
+                        placementSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow)
+                    ),
+                    item = item
+                )
+            }
         }
+    }
     }
 }
 
@@ -216,70 +246,234 @@ private fun IaHeroCard(modifier: Modifier = Modifier, marks: List<IAMarkItem>) {
 private fun IaSectionHeader(
     modifier: Modifier = Modifier,
     subjectCount: Int,
+    viewMode: String,
     isLoading: Boolean,
+    onViewModeChanged: (String) -> Unit,
     onRefreshIa: () -> Unit
 ) {
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 2.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "CIE Marks Sheet",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = Foreground
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            GlassPillBadge(text = "$subjectCount Subject${if (subjectCount != 1) "s" else ""}")
-        }
-
         Row(
-            modifier = Modifier
-                .bouncyClickable(enabled = !isLoading, onClick = onRefreshIa)
-                .clip(PillShape)
-                .background(GlassSubCardBg)
-                .border(1.dp, GlassBorder, PillShape)
-                .padding(horizontal = 12.dp, vertical = 7.dp),
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (isLoading) {
-                val spinTransition = rememberInfiniteTransition(label = "iaSpin")
-                val refreshAngle by spinTransition.animateFloat(
-                    initialValue = 0f,
-                    targetValue = 360f,
-                    animationSpec = infiniteRepeatable(
-                        animation = tween(850, easing = LinearEasing),
-                        repeatMode = RepeatMode.Restart
-                    ),
-                    label = "iaRefreshAngle"
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "CIE Marks Sheet",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Foreground
                 )
-                Icon(
-                    imageVector = Icons.Default.Refresh,
-                    contentDescription = "Refresh Marks",
-                    tint = Foreground,
-                    modifier = Modifier
-                        .size(14.dp)
-                        .graphicsLayer { rotationZ = refreshAngle }
-                )
-            } else {
-                Icon(
-                    imageVector = Icons.Default.Refresh,
-                    contentDescription = "Refresh Marks",
-                    tint = Foreground,
-                    modifier = Modifier.size(14.dp)
+                Spacer(modifier = Modifier.width(8.dp))
+                GlassPillBadge(text = "$subjectCount Subject${if (subjectCount != 1) "s" else ""}")
+            }
+
+            Row(
+                modifier = Modifier
+                    .bouncyClickable(enabled = !isLoading, onClick = onRefreshIa)
+                    .clip(PillShape)
+                    .background(GlassSubCardBg)
+                    .border(1.dp, GlassBorder, PillShape)
+                    .padding(horizontal = 11.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (isLoading) {
+                    val spinTransition = rememberInfiniteTransition(label = "iaSpin")
+                    val refreshAngle by spinTransition.animateFloat(
+                        initialValue = 0f,
+                        targetValue = 360f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(850, easing = LinearEasing),
+                            repeatMode = RepeatMode.Restart
+                        ),
+                        label = "iaRefreshAngle"
+                    )
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "Refresh Marks",
+                        tint = Foreground,
+                        modifier = Modifier
+                            .size(14.dp)
+                            .graphicsLayer { rotationZ = refreshAngle }
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Default.Refresh,
+                        contentDescription = "Refresh Marks",
+                        tint = Foreground,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                    text = if (isLoading) "Syncing..." else "Refresh",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Foreground
                 )
             }
-            Spacer(modifier = Modifier.width(5.dp))
-            Text(
-                text = if (isLoading) "Syncing..." else "Refresh Marks",
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Foreground
-            )
+        }
+
+        if (subjectCount > 0) {
+            Row(
+                modifier = Modifier
+                    .clip(PillShape)
+                    .background(GlassSubCardBg)
+                    .border(1.dp, GlassBorder, PillShape)
+                    .padding(3.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                listOf("Cards", "Table").forEach { mode ->
+                    val selected = viewMode == mode
+                    Box(
+                        modifier = Modifier
+                            .bouncyClickable { onViewModeChanged(mode) }
+                            .clip(PillShape)
+                            .background(if (selected) Foreground else Color.Transparent)
+                            .padding(horizontal = 14.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = if (mode == "Cards") "Cards View" else "Full Table",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (selected) BgCanvas else ForegroundMuted
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun IaCourseCard(
+    modifier: Modifier = Modifier,
+    item: IAMarkItem
+) {
+    val cie = item.displayFinalMarks.toDoubleOrNull()
+    val isLowCie = cie != null && cie < 20.0
+    val cieColor = when {
+        cie == null -> ForegroundMuted
+        cie >= 35.0 -> Emerald
+        cie >= 20.0 -> Amber
+        else -> Rose
+    }
+
+    val components = remember(item) {
+        listOf(
+            "MSE-1" to item.mse1,
+            "MSE-2" to item.mse2,
+            "LA-1" to item.la1,
+            "LA-2" to item.la2,
+            "LA-3" to item.la3,
+            "RECORD" to item.record,
+            "CONDUCT" to item.conduction,
+            "MSE(LAB)" to item.mseLab
+        ).filter { (_, raw) ->
+            val clean = raw?.trim().orEmpty()
+            clean.isNotEmpty() && clean != "-"
+        }
+    }
+
+    LiquidGlassCard(
+        modifier = modifier,
+        cornerRadius = 18.dp,
+        contentPadding = PaddingValues(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                GlassPillBadge(text = item.displaySubCode.ifBlank { "SUB" })
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = item.displaySubName.ifBlank { "Course" },
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Foreground,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            GlassSubCard(cornerRadius = 12.dp) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                    horizontalAlignment = Alignment.End
+                ) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            text = cie?.let { String.format(Locale.US, "%.1f", it) } ?: "—",
+                            fontSize = 18.sp,
+                            fontFamily = AppMonoFont,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = cieColor
+                        )
+                        if (cie != null) {
+                            Text(
+                                text = "/50",
+                                fontSize = 10.5.sp,
+                                fontFamily = AppMonoFont,
+                                color = ForegroundMuted,
+                                modifier = Modifier.padding(bottom = 2.dp, start = 1.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = if (isLowCie) "LOW CIE (<20)" else "FINAL CIE",
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isLowCie) Rose else ForegroundMuted
+                    )
+                }
+            }
+        }
+
+        if (components.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(10.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                components.forEach { (label, raw) ->
+                    val clean = raw?.trim().orEmpty()
+                    val isAb = clean == "-2" || clean == "-2.00"
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (isAb) RoseBg else GlassSubCardBg)
+                            .border(1.dp, if (isAb) RoseBorder else GlassBorderSubtle, RoundedCornerShape(8.dp))
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Text(
+                            text = label,
+                            fontSize = 9.5.sp,
+                            fontFamily = AppMonoFont,
+                            fontWeight = FontWeight.Bold,
+                            color = ForegroundMuted
+                        )
+                        Text(
+                            text = if (isAb) "AB" else clean,
+                            fontSize = 11.sp,
+                            fontFamily = AppMonoFont,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (isAb) Rose else Foreground
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -508,7 +702,7 @@ private fun IaMarkTableRow(index: Int, item: IAMarkItem) {
         }
         val finalColor = when {
             finalNum == null -> ForegroundMuted
-            finalNum >= 25 -> EmeraldBright
+            finalNum >= 20 -> EmeraldBright
             else -> Rose
         }
 

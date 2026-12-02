@@ -1,26 +1,86 @@
 # 🎓 NMAMIT Attendance Tracker
 
 <p align="center">
+  <img src="https://img.shields.io/badge/Android%20App-v1.1.0-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android App v1.1.0" />
+  <img src="https://img.shields.io/badge/Kotlin-2.0.20-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin" />
+  <img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
   <img src="https://img.shields.io/badge/Node.js-20.x-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js" />
-  <img src="https://img.shields.io/badge/Express.js-4.21-000000?style=for-the-badge&logo=express&logoColor=white" alt="Express.js" />
-  <img src="https://img.shields.io/badge/Three.js-WebGL-000000?style=for-the-badge&logo=threedotjs&logoColor=white" alt="Three.js" />
   <img src="https://img.shields.io/badge/PWA-Ready-5A0FC8?style=for-the-badge&logo=pwa&logoColor=white" alt="PWA" />
   <img src="https://img.shields.io/badge/Vercel-Serverless-000000?style=for-the-badge&logo=vercel&logoColor=white" alt="Vercel" />
   <img src="https://img.shields.io/badge/Department-Cyber%20Security-00E5FF?style=for-the-badge" alt="Cyber Security" />
   <img src="https://img.shields.io/badge/License-MIT-blue?style=for-the-badge" alt="MIT License" />
 </p>
 
+<p align="center">
+  <strong>Available on Web (PWA) & as a Dedicated, Fully Functional Native Android App</strong><br />
+  <a href="https://github.com/Sujal-GS/NMAMIT-Attendance-Tracker/releases/latest"><strong>⬇️ Download Latest Android APK (v1.1.0)</strong></a> ·
+  <a href="android/README.md"><strong>📱 Android App Documentation</strong></a>
+</p>
+
 ---
 
 ## 📖 Overview
 
-**NMAMIT Attendance Tracker** is a next-generation, high-performance academic intelligence dashboard designed specifically for students of **NMAMIT / Nitte Deemed to be University**. It interfaces securely with the University Solutions student portal (`studentportal.universitysolutions.in`) to transform raw, tabular attendance records into rich, actionable visualizations, predictive simulations, and semester analytics.
+**NMAMIT Attendance Tracker** is a next-generation, high-performance academic intelligence platform designed specifically for students of **NMAMIT / Nitte Deemed to be University**. It interfaces securely with the University Solutions student portal (`studentportal.universitysolutions.in`) to transform raw, tabular attendance and CIE records into rich, actionable visualizations, predictive simulations, and semester analytics.
 
-Crafted with an obsessive focus on **cyber security, speed, and design elegance**, the application features a zero-credential-storage stateless architecture, GitHub-style attendance matrices, a real-time "What-If" simulator, and a Spotify-style semester recap.
+The project ships in **two complete, production-ready platforms**:
+1. **📱 Dedicated Native Android App (`android/`, v1.1.0):** A standalone Kotlin + Jetpack Compose application with an Apple-inspired Liquid Glass UI, direct HTTPS portal syncing (no intermediate proxy server required), hardware-backed Android KeyStore AES-256-GCM encryption, offline snapshot caching, a Jetpack Glance home screen widget, and automated background shortage alerts.
+2. **🌐 Web App & PWA (`public/`, `server.js`):** A responsive Glassmorphic web dashboard with Three.js dynamic beams, Attendance Wrapped story cards, and stateless AES-256-GCM Express proxy deployed on Vercel.
 
 ---
 
-## 🌟 Core Features
+## 📱 Native Android App (v1.1.0 — Production Ready)
+
+> **No backend server required:** The Android app communicates directly with `studentportal.universitysolutions.in` over Modern TLS with an IPv4-first DNS resolver and persistent session cookie jar, while storing credentials locally inside hardware-backed Android KeyStore (`TEE`/`StrongBox`).
+
+### 📸 Android App Screenshots
+
+<table>
+  <tr>
+    <td align="center" width="20%">
+      <img src="docs/screenshots/android-login.png" alt="Android Login Screen" width="200" /><br />
+      <sub><strong>Captcha Login Gate</strong></sub>
+    </td>
+    <td align="center" width="20%">
+      <img src="docs/screenshots/android-calendar.png" alt="Android Calendar Log" width="200" /><br />
+      <sub><strong>Calendar &amp; Period Log</strong></sub>
+    </td>
+    <td align="center" width="20%">
+      <img src="docs/screenshots/android-planner.png" alt="Android Subject Planner & Simulator" width="200" /><br />
+      <sub><strong>Planner &amp; What-If Sim</strong></sub>
+    </td>
+    <td align="center" width="20%">
+      <img src="docs/screenshots/android-matrix.png" alt="Android Activity Matrix" width="200" /><br />
+      <sub><strong>Activity Matrix &amp; Insights</strong></sub>
+    </td>
+    <td align="center" width="20%">
+      <img src="docs/screenshots/android-ia-marks.png" alt="Android IA Marks Sheet" width="200" /><br />
+      <sub><strong>CIE / IA Marks Sheet</strong></sub>
+    </td>
+  </tr>
+</table>
+
+### ✨ Android App Highlights
+
+- **Apple Liquid Glass UI (`Haze 1.3.1` + Compose Material 3):** Pure dark `#000000` canvas with real-time frosted glass cards, collapsible header, floating iOS-style bottom dock, smooth `HorizontalPager` tab switching, and **Pull-to-Refresh** (`GlassPullToRefreshBox`) across all 4 tabs.
+- **📅 Calendar Log:** Interactive month calendar with per-day attendance dots (`Present`, `Partial`, `Absent`), monthly totals, and smooth animated auto-scroll straight to the selected date's period-by-period timetable breakdown.
+- **🧮 Subject Planner & Multi-Day Leave Simulator:**
+  - Switchable target thresholds: **75% (Min)**, **85% (Optimal)**, and **90% (Distinction)** with exact safe skip buffers and consecutive recovery class counts.
+  - Sort by **Lowest %**, **Least Bunk Buffer**, or filter **Below Target** subjects.
+  - **Absent Dates & Local Condonation Tags:** Inspect missed dates per subject and locally tag absences as *Medical*, *Duty / Event*, or *Wrong Mark* with notes to preview your corrected percentage alongside the official portal percentage.
+  - **What-If Sandbox:** Toggle between **Quick Sim** (per-subject or aggregate +/- classes) and **Leave Planner** (multi-day leave impact calculator).
+- **🟩 Activity Matrix:** GitHub-style semester contribution heatmap with **Auto Sem**, **Odd (Aug–Dec)**, and **Even (Jan–Jun)** window pills, subject filtering, attendance streak stats, and day-of-week / monthly trend charts.
+- **📊 CIE / IA Marks Sheet:** Summary hero card (`AVG CIE /50`, evaluated courses, top score), toggleable **Cards View** and **Full Table** layouts, and low-CIE (`< 20/50`) warning badges.
+- **💾 Offline Snapshot Cache:** Persists your last synced attendance, calendar months, heatmap, and IA marks locally (`OfflineCacheManager`) for instant startup and offline viewing with clear `SYNCED` / `CACHED` status indicators.
+- **🧩 Jetpack Glance Home Screen Widget:** Displays live aggregate percentage, safe bunk buffer or recovery classes needed, today's attendance, and lowest subject right on your home screen.
+- **🔔 WorkManager Shortage Alerts:** Optional 12-hour background sync (`AttendanceSyncWorker`) that refreshes widget data and sends notifications if any subject drops below 85% / 75%.
+- **🔄 In-App GitHub Release Updater:** Checks `Sujal-GS/NMAMIT-Attendance-Tracker` releases on startup and prompts with release notes and direct APK download when a new version is published.
+
+👉 **See [`android/README.md`](android/README.md) for the full Android architecture, directory layout, and Android Studio build guide.**
+
+---
+
+## 🌟 Core Web / PWA Features
 
 ### 📅 1. Interactive Calendar & Timetable Matrix
 - **Day-by-Day Inspection:** Navigate across months to inspect class-by-class attendance records with detailed subject codes, timestamps, and status indicators (`Present`, `Absent`, `Holiday`).
@@ -60,7 +120,15 @@ Crafted with an obsessive focus on **cyber security, speed, and design elegance*
 
 ```mermaid
 flowchart TD
-    subgraph Client ["Client Layer (Browser / PWA)"]
+    subgraph Android ["Native Android App (Standalone Direct HTTPS)"]
+        AUI["Jetpack Compose + Liquid Glass (Haze)"]
+        ACrypto["Android KeyStore AES-256-GCM + CookieJar"]
+        ACache["OfflineSnapshot Cache + Glance Widget + WorkManager"]
+        AUI --> ACrypto
+        AUI --> ACache
+    end
+
+    subgraph Client ["Web Client Layer (Browser / PWA)"]
         UI["Glassmorphic UI / Custom CSS"]
         WebGL["Three.js Ambient Beams Engine"]
         Cache["sessionStorage / localStorage"]
@@ -79,6 +147,7 @@ flowchart TD
         Data["Student Academic & Attendance Database"]
     end
 
+    ACrypto -->|Direct Modern TLS HTTPS| Auth
     UI -->|HTTPS Request| Router
     Router -->|Stateless Decrypt / Cookie Rehydrate| CryptoEngine
     Router -->|Rate Check| RateLimit
@@ -95,38 +164,31 @@ flowchart TD
 
 ## 🛡️ Cyber Security Engineering
 
-As a project engineered by students from the **Department of Cyber Security**, security and student privacy are baked into every layer of the architecture:
+As a project engineered by students from the **Department of Cyber Security**, security and student privacy are baked into every layer of both the Android and Web architectures:
 
-### 1. Stateless AES-256-GCM Session Encryption
+### 1. Android Hardware-Backed KeyStore (TEE / StrongBox)
+- Student credentials saved for silent session recovery are encrypted on-device with **AES-256-GCM** using a key generated inside **Android KeyStore**, never leaving the device or touching any third-party server.
+
+### 2. Stateless AES-256-GCM Session Encryption (Web Proxy)
 - **No Server Database / Zero Credential Storage:** Student passwords and credentials are **never stored** on any database or server.
-- **Cold-Start Resilience:** Sessions are encrypted into a stateless, authenticated cryptographic token (`sess_...`) using **AES-256-GCM** (Galois/Counter Mode) with an initialization vector (IV) and authentication tag. Any serverless instance across Vercel regions can authenticate requests without needing a shared session database (Redis/Memcached).
+- **Cold-Start Resilience:** Sessions are encrypted into a stateless, authenticated cryptographic token (`sess_...`) using **AES-256-GCM** with an initialization vector (IV) and authentication tag.
 
-### 2. Ephemeral Captcha Token Bridging
+### 3. Ephemeral Captcha Token Bridging
 - To bridge the multi-step captcha authentication flow across disparate serverless Lambda invocations, the portal's `PHPSESSID` cookie is encrypted inside an authenticated captcha token (`cap_...`) with a strict **5-minute expiration window**.
 
-### 3. Comprehensive Security Headers
-The server enforces strict HTTP security headers:
-- `X-Content-Type-Options: nosniff` — Prevents MIME-type sniffing attacks.
-- `X-Frame-Options: SAMEORIGIN` — Mitigates clickjacking attempts.
-- `Referrer-Policy: strict-origin-when-cross-origin` — Protects referral metadata.
-- `Permissions-Policy: geolocation=(), microphone=(), camera=()` — Disables unneeded browser APIs.
-
-### 4. Rate Limiting & Abuse Prevention
-- In-memory rate limiting restricts abusive login attempts (15 requests per 15-minute window per IP) to protect upstream portal servers from brute-force floods.
-
-### 5. Context-Aware XSS Sanitization
-- All dynamic data rendered into the DOM passes through robust HTML escaping routines to prevent cross-site scripting (XSS) via injected student names or course descriptions.
+### 4. Comprehensive Security Headers & Abuse Prevention
+- Strict HTTP headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy`, `Permissions-Policy`), in-memory login rate limiting, and context-aware XSS sanitization.
 
 ---
 
 ## 🧮 Mathematical Formulations
 
 ### 1. Bunk Budget Calculation (Target Attendance $T$)
-To find how many additional classes ($B$) can be skipped while maintaining attendance $\ge T$ (where $T = 0.85$ or $0.75$):
+To find how many additional classes ($B$) can be skipped while maintaining attendance $\ge T$ (where $T = 0.75$, $0.85$, or $0.90$):
 
 $$\text{Current Percentage } P = \frac{A}{C} \times 100$$
 
-$$\text{Maximum Bunks } B = \left\lfloor \frac{A - (T \times C)}{T} \right\rfloor$$
+$$\text{Maximum Bunks } B = \left\lfloor \frac{A}{T} - C \right\rfloor$$
 
 *Where $A$ is classes attended and $C$ is total classes conducted.*
 
@@ -142,33 +204,26 @@ $$\text{Recovery Classes } R = \left\lceil \frac{(T \times C) - A}{1 - T} \right
 ## 📁 Repository Structure
 
 ```
+├── android/                     # Native Kotlin + Jetpack Compose Android App (v1.1.0)
+│   ├── app/src/main/java/com/nmamit/attendance/
+│   ├── app/build.gradle.kts
+│   └── README.md                # Android architecture & build guide
+├── docs/
+│   └── screenshots/             # App screenshots used in documentation
 ├── public/
-│   ├── css/
-│   │   └── style.css            # Responsive dark-mode styling & glassmorphism
-│   ├── js/
-│   │   ├── api.js               # Client API gateway, session & error handling
-│   │   ├── app.js               # Core application controller & lifecycle
-│   │   ├── beams.js             # Three.js WebGL dynamic background engine
-│   │   ├── calendar.js          # Interactive calendar & timetable view
-│   │   ├── clickspark.js        # Micro-interaction particle animations
-│   │   ├── dropdown.js          # Custom accessible select components
-│   │   ├── heatmap.js           # August-calibrated contribution matrix & streaks
-│   │   ├── simulator.js         # What-If projection & target calculators
-│   │   ├── summary.js           # Danger radar, DNA charts, and subject grids
-│   │   ├── wrapped.js           # Spotify-style 9:16 semester recap generator
-│   │   └── libs/
-│   │       └── three.core.js    # Optimized Three.js WebGL bundle
+│   ├── css/style.css            # Responsive dark-mode styling & glassmorphism
+│   ├── js/                      # Web modules (api, calendar, heatmap, simulator, wrapped)
 │   ├── index.html               # Semantic HTML5 single-page application
 │   ├── manifest.json            # PWA configuration & Web App Manifest
-│   └── service-worker.js        # Asset caching & offline worker (v5)
+│   └── service-worker.js        # Asset caching & offline worker
 ├── server.js                    # Express backend proxy & crypto token engine
 ├── vercel.json                  # Vercel serverless deployment routing
-└── package.json                 # Project dependencies & scripts
+└── package.json                 # Web project dependencies & scripts
 ```
 
 ---
 
-## 🔌 API Endpoint Reference
+## 🔌 Web API Endpoint Reference
 
 | Method | Route | Description |
 |---|---|---|
@@ -181,7 +236,7 @@ $$\text{Recovery Classes } R = \left\lceil \frac{(T \times C) - A}{1 - T} \right
 
 ---
 
-## 🚀 Local Development
+## 🚀 Local Development (Web App)
 
 ### Prerequisites
 - **Node.js**: v18.0.0 or higher
@@ -203,11 +258,13 @@ npm run dev
 # Navigate to http://localhost:3050
 ```
 
+> For building and running the **Native Android App**, see [`android/README.md`](android/README.md).
+
 ---
 
 ## ☁️ Deployment to Vercel
 
-The application is architected natively for **Vercel Serverless Functions**:
+The web application is architected natively for **Vercel Serverless Functions**:
 
 1. Fork or push this repository to GitHub.
 2. Import the project into [Vercel](https://vercel.com).
@@ -247,4 +304,3 @@ The application is architected natively for **Vercel Serverless Functions**:
 ## 📄 License
 
 This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
-

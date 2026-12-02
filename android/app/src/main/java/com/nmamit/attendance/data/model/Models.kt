@@ -201,7 +201,36 @@ data class IAMarkItem(
 }
 
 // ---------------------------------------------------------------------------
-// 6. Generic UI Result Wrapper
+// 6. Local Excused / Condonation Absence Tags
+// ---------------------------------------------------------------------------
+enum class ExcuseCategory(val label: String) {
+    MEDICAL("Medical"),
+    DUTY_EVENT("Duty / Event"),
+    WRONG_MARK("Wrong Mark")
+}
+
+data class ExcusedAbsenceTag(
+    val category: ExcuseCategory,
+    val note: String = ""
+)
+
+enum class SemesterTerm(val label: String) {
+    AUTO("Auto Sem"),
+    ODD("Odd (Aug–Dec)"),
+    EVEN("Even (Jan–Jun)")
+}
+
+data class OfflineSnapshot(
+    val regno: String,
+    val lastSyncedAtMs: Long,
+    val subjects: List<SubjectAttendanceDto> = emptyList(),
+    val iaMarks: List<IAMarkItem> = emptyList(),
+    val monthDataMap: Map<String, Map<String, DayAttendanceSummary>> = emptyMap(),
+    val semesterData: Map<String, DayAttendanceSummary> = emptyMap()
+)
+
+// ---------------------------------------------------------------------------
+// 7. Generic UI Result Wrapper
 // ---------------------------------------------------------------------------
 sealed class Resource<out T> {
     data class Success<out T>(val data: T) : Resource<T>()

@@ -9,4 +9,5 @@
     <string name="demo_button">Try Demo Mode</string>
     <string name="dashboard_title">Attendance Dashboard</string>
     <string name="what_if_title">What-If Simulator</string>
+    <string name="widget_description">Live attendance summary, safe bunk margin, and today\'s classes.</string>
 </resources>

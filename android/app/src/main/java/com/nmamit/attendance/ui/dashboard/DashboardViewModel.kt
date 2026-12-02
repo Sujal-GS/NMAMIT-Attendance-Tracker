@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,12 +26,20 @@ enum class DashboardTab(val title: String, val badge: String) {
     IA_MARKS("IA Marks", "CIE")
 }
 
+enum class PlannerSortOption(val label: String) {
+    DEFAULT("Default"),
+    LOWEST_PCT("Lowest %"),
+    LEAST_BUFFER("Least Buffer")
+}
+
 data class SimDelta(
     val extraAttended: Int = 0,
     val extraConducted: Int = 0
 )
 
 data class AbsentRecordItem(
+    val key: String,
+    val subCode: String,
     val dateStr: String,
     val period: String,
     val hours: Int,
@@ -44,17 +53,76 @@ data class DayBarStat(
     val percentage: Int? // null if 0 conducted
 )
 
+data class TimetableSlot(
+    val period: String,
+    val subCode: String,
+    val subName: String,
+    val hours: Int,
+    val teacher: String
+)
+
+data class SemesterWindow(
+    val startYear: Int,
+    val startMonth: Int,
+    val endYear: Int,
+    val endMonth: Int,
+    val startDate: LocalDate,
+    val endDate: LocalDate
+)
+
+fun resolveSemesterWindow(today: LocalDate, term: SemesterTerm): SemesterWindow {
+    val effectiveTerm = when (term) {
+        SemesterTerm.AUTO -> if (today.monthValue in 1..6) SemesterTerm.EVEN else SemesterTerm.ODD
+        else -> term
+    }
+    return when (effectiveTerm) {
+        SemesterTerm.EVEN -> {
+            val yr = today.year
+            val start = LocalDate.of(yr, 1, 1)
+            val end = if (today.monthValue <= 6) today else LocalDate.of(yr, 6, 30)
+            SemesterWindow(
+                startYear = yr,
+                startMonth = 1,
+                endYear = yr,
+                endMonth = end.monthValue,
+                startDate = start,
+                endDate = end
+            )
+        }
+        else -> {
+            val yr = if (today.monthValue < 7) today.year - 1 else today.year
+            val start = LocalDate.of(yr, 8, 1)
+            val end = if (today.year == yr && today.monthValue >= 7) today else LocalDate.of(yr, 12, 31)
+            SemesterWindow(
+                startYear = yr,
+                startMonth = 8,
+                endYear = yr,
+                endMonth = end.monthValue,
+                startDate = start,
+                endDate = end
+            )
+        }
+    }
+}
+
 data class DashboardUiState(
     val activeTab: DashboardTab = DashboardTab.CALENDAR,
     val studentInfo: StudentInfo? = null,
     val isDemo: Boolean = false,
     val sessionExpired: Boolean = false,
+    val lastSyncedAtMs: Long? = null,
+    val isShowingCachedData: Boolean = false,
+    val shortageAlertsEnabled: Boolean = false,
 
     // Summary & Subject Planner
     val subjects: List<SubjectAttendanceDto> = emptyList(),
     val targetPercent: Int = 85,
     val searchQuery: String = "",
+    val plannerSort: PlannerSortOption = PlannerSortOption.DEFAULT,
+    val plannerFilterBelowTarget: Boolean = false,
     val perSubjectSim: Map<String, SimDelta> = emptyMap(),
+    val excusedTags: Map<String, ExcusedAbsenceTag> = emptyMap(),
+    val excusedHoursBySubject: Map<String, Int> = emptyMap(),
     val isSummaryLoading: Boolean = false,
     val summaryError: String? = null,
 
@@ -63,25 +131,28 @@ data class DashboardUiState(
     val simExtraAttend: Int = 0,
     val simExtraBunk: Int = 0,
 
-    // Calendar & Daily Timetable
+    // Calendar, Daily Timetable & Auto-Inferred Weekly Timetable
     val calYear: Int = LocalDate.now().year,
     val calMonth: Int = LocalDate.now().monthValue,
     val selectedDate: String = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE),
     val monthDataMap: Map<String, Map<String, DayAttendanceSummary>> = emptyMap(),
     val selectedDayClasses: List<DailyClassRecord> = emptyList(),
+    val weeklyTimetable: Map<DayOfWeek, List<TimetableSlot>> = emptyMap(),
     val isCalendarLoading: Boolean = false,
     val isDailyLoading: Boolean = false,
 
     // Activity Matrix (Heatmap & Smart Insights)
     val semesterData: Map<String, DayAttendanceSummary> = emptyMap(),
+    val semesterTerm: SemesterTerm = SemesterTerm.AUTO,
     val heatmapSubjectFilter: String = "ALL",
     val isHeatmapLoading: Boolean = false,
     val streaks: Triple<Int, Int, Int> = Triple(0, 0, 0),
     val weeklyPattern: List<DayBarStat> = emptyList(),
     val monthlyTrend: List<DayBarStat> = emptyList(),
 
-    // IA Marks (CIE)
+    // IA Marks (CIE) & SGPA Predictor
     val iaMarks: List<IAMarkItem> = emptyList(),
+    val courseCredits: Map<String, Int> = emptyMap(),
     val isIaLoading: Boolean = false,
     val iaError: String? = null,
 
@@ -97,6 +168,7 @@ class DashboardViewModel(
     private val _uiState = MutableStateFlow(DashboardUiState())
     val uiState: StateFlow<DashboardUiState> = _uiState.asStateFlow()
     private var insightsJob: Job? = null
+    private var snapshotSaveJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -109,6 +181,22 @@ class DashboardViewModel(
                 _uiState.value = _uiState.value.copy(isDemo = demo)
             }
         }
+        viewModelScope.launch {
+            repository.excusedTagsFlow.collect { tags ->
+                _uiState.value = _uiState.value.copy(excusedTags = tags)
+                recomputeExcusedHours()
+            }
+        }
+        viewModelScope.launch {
+            repository.courseCreditsFlow.collect { credits ->
+                _uiState.value = _uiState.value.copy(courseCredits = credits)
+            }
+        }
+        viewModelScope.launch {
+            repository.shortageAlertsEnabledFlow.collect { enabled ->
+                _uiState.value = _uiState.value.copy(shortageAlertsEnabled = enabled)
+            }
+        }
     }
 
     fun selectTab(tab: DashboardTab) {
@@ -117,25 +205,48 @@ class DashboardViewModel(
 
     fun loadAllInitialData() {
         val now = LocalDate.now()
+        val todayStr = now.format(DateTimeFormatter.ISO_LOCAL_DATE)
+        val ymKey = "%04d-%02d".format(now.year, now.monthValue)
         _uiState.value = _uiState.value.copy(
             sessionExpired = false,
             calYear = now.year,
             calMonth = now.monthValue,
-            selectedDate = now.format(DateTimeFormatter.ISO_LOCAL_DATE)
+            selectedDate = todayStr
         )
-        loadAttendance()
-        loadCalendarMonth(now.year, now.monthValue)
-        loadDailyClasses(now.format(DateTimeFormatter.ISO_LOCAL_DATE))
-        loadIaMarks()
-        loadSemesterHeatmap()
+
+        viewModelScope.launch {
+            val snap = repository.loadOfflineSnapshot()
+            if (snap != null) {
+                val cur = _uiState.value
+                val mergedMonths = snap.monthDataMap.toMutableMap().apply { putAll(cur.monthDataMap) }
+                val mergedSem = snap.semesterData.toMutableMap().apply { putAll(cur.semesterData) }
+                val cachedDay = mergedMonths[ymKey]?.get(cur.selectedDate)?.classes
+                    ?: mergedSem[cur.selectedDate]?.classes
+                _uiState.value = cur.copy(
+                    subjects = if (cur.subjects.isEmpty()) snap.subjects else cur.subjects,
+                    iaMarks = if (cur.iaMarks.isEmpty()) snap.iaMarks else cur.iaMarks,
+                    monthDataMap = mergedMonths,
+                    semesterData = mergedSem,
+                    selectedDayClasses = if (cur.selectedDayClasses.isEmpty() && cachedDay != null) cachedDay else cur.selectedDayClasses,
+                    lastSyncedAtMs = cur.lastSyncedAtMs ?: snap.lastSyncedAtMs,
+                    isShowingCachedData = cur.lastSyncedAtMs == null
+                )
+                scheduleInsightsRecompute()
+                recomputeExcusedHours()
+            }
+
+            loadAttendance()
+            loadCalendarMonth(now.year, now.monthValue, forceRefresh = true)
+            loadDailyClasses(todayStr)
+            loadIaMarks()
+            loadSemesterHeatmap(forceRefresh = false)
+        }
     }
 
     fun syncAllData() {
         val state = _uiState.value
         repository.clearCache()
         _uiState.value = state.copy(
-            monthDataMap = emptyMap(),
-            semesterData = emptyMap(),
             perSubjectSim = emptyMap(),
             sessionExpired = false
         )
@@ -144,6 +255,22 @@ class DashboardViewModel(
         loadDailyClasses(state.selectedDate)
         loadIaMarks()
         loadSemesterHeatmap(forceRefresh = true)
+    }
+
+    private fun scheduleSnapshotSave() {
+        snapshotSaveJob?.cancel()
+        snapshotSaveJob = viewModelScope.launch {
+            delay(450)
+            val s = _uiState.value
+            val syncedAt = s.lastSyncedAtMs ?: System.currentTimeMillis()
+            repository.saveOfflineSnapshot(
+                subjects = s.subjects,
+                iaMarks = s.iaMarks,
+                monthDataMap = s.monthDataMap,
+                semesterData = s.semesterData,
+                syncedAtMs = syncedAt
+            )
+        }
     }
 
     fun loadAttendance() {
@@ -158,8 +285,11 @@ class DashboardViewModel(
                     _uiState.value = _uiState.value.copy(
                         subjects = result.data,
                         isSummaryLoading = false,
-                        sessionExpired = false
+                        sessionExpired = false,
+                        lastSyncedAtMs = System.currentTimeMillis(),
+                        isShowingCachedData = false
                     )
+                    scheduleSnapshotSave()
                 }
                 is Resource.Error -> {
                     _uiState.value = _uiState.value.copy(
@@ -239,10 +369,14 @@ class DashboardViewModel(
                     _uiState.value = _uiState.value.copy(
                         monthDataMap = updatedMonths,
                         semesterData = updatedSemester,
-                        isCalendarLoading = false
+                        isCalendarLoading = false,
+                        lastSyncedAtMs = System.currentTimeMillis(),
+                        isShowingCachedData = false
                     )
                     updateSelectedDayFromCache(res.data, _uiState.value.selectedDate)
                     scheduleInsightsRecompute()
+                    recomputeExcusedHours()
+                    scheduleSnapshotSave()
                 }
                 is Resource.Error -> {
                     _uiState.value = _uiState.value.copy(
@@ -303,6 +437,76 @@ class DashboardViewModel(
         _uiState.value = _uiState.value.copy(searchQuery = query)
     }
 
+    fun setPlannerSort(sort: PlannerSortOption) {
+        _uiState.value = _uiState.value.copy(plannerSort = sort)
+    }
+
+    fun togglePlannerFilterBelowTarget() {
+        _uiState.value = _uiState.value.copy(
+            plannerFilterBelowTarget = !_uiState.value.plannerFilterBelowTarget
+        )
+    }
+
+    fun toggleAbsenceTag(record: AbsentRecordItem, category: ExcuseCategory) {
+        val current = _uiState.value.excusedTags[record.key]
+        val next = if (current?.category == category) {
+            null
+        } else {
+            ExcusedAbsenceTag(category = category, note = current?.note.orEmpty())
+        }
+        viewModelScope.launch {
+            repository.setExcusedAbsenceTag(record.key, next)
+        }
+    }
+
+    fun updateAbsenceNote(record: AbsentRecordItem, note: String) {
+        val trimmed = note.trim().take(120)
+        val current = _uiState.value.excusedTags[record.key] ?: return
+        val next = current.copy(note = trimmed)
+        viewModelScope.launch {
+            repository.setExcusedAbsenceTag(record.key, next)
+        }
+    }
+
+    private fun cleanSubCode(code: String): String =
+        code.replace(Regex("[^a-zA-Z0-9]"), "").lowercase()
+
+    private fun absenceTagKey(subCode: String, dateStr: String, period: String): String =
+        "${cleanSubCode(subCode)}|$dateStr|${period.trim().ifBlank { "1" }}"
+
+    private fun recomputeExcusedHours() {
+        val state = _uiState.value
+        val tags = state.excusedTags
+        if (tags.isEmpty()) {
+            if (state.excusedHoursBySubject.isNotEmpty()) {
+                _uiState.value = state.copy(excusedHoursBySubject = emptyMap())
+            }
+            return
+        }
+        val allDays = mutableMapOf<String, DayAttendanceSummary>()
+        state.monthDataMap.values.forEach { month ->
+            allDays.putAll(month)
+        }
+        allDays.putAll(state.semesterData)
+
+        val bySubject = mutableMapOf<String, Int>()
+        for ((dateStr, dayInfo) in allDays) {
+            dayInfo.classes?.forEach { cls ->
+                if (!cls.isPresent) {
+                    val rawCode = cls.subCode.orEmpty()
+                    val clean = cleanSubCode(rawCode)
+                    if (clean.isNotEmpty()) {
+                        val key = absenceTagKey(rawCode, dateStr, cls.period ?: "1")
+                        if (tags.containsKey(key)) {
+                            bySubject[clean] = (bySubject[clean] ?: 0) + cls.hoursCount
+                        }
+                    }
+                }
+            }
+        }
+        _uiState.value = state.copy(excusedHoursBySubject = bySubject)
+    }
+
     fun simulateSubject(subCode: String, addAttended: Int, addConducted: Int) {
         val currentMap = _uiState.value.perSubjectSim.toMutableMap()
         val prev = currentMap[subCode] ?: SimDelta()
@@ -341,6 +545,20 @@ class DashboardViewModel(
         _uiState.value = _uiState.value.copy(simExtraAttend = 0, simExtraBunk = 0)
     }
 
+    fun setCourseCredit(subCode: String, credits: Int) {
+        val clean = cleanSubCode(subCode)
+        if (clean.isBlank()) return
+        viewModelScope.launch {
+            repository.setCourseCredit(clean, credits.coerceIn(1, 5))
+        }
+    }
+
+    fun setShortageAlertsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setShortageAlertsEnabled(enabled)
+        }
+    }
+
     // -----------------------------------------------------------------------
     // Activity Matrix (Heatmap & Smart Insights)
     // -----------------------------------------------------------------------
@@ -349,16 +567,23 @@ class DashboardViewModel(
         scheduleInsightsRecompute()
     }
 
+    fun setSemesterTerm(term: SemesterTerm) {
+        if (_uiState.value.semesterTerm == term) return
+        _uiState.value = _uiState.value.copy(semesterTerm = term)
+        scheduleInsightsRecompute()
+        loadSemesterHeatmap(forceRefresh = false)
+    }
+
     fun loadSemesterHeatmap(forceRefresh: Boolean = false) {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isHeatmapLoading = true)
             val today = LocalDate.now()
-            val startYear = if (today.monthValue < 8) today.year - 1 else today.year
+            val window = resolveSemesterWindow(today, _uiState.value.semesterTerm)
 
             val monthsToFetch = mutableListOf<Pair<Int, Int>>()
-            var y = startYear
-            var m = 8
-            while (y < today.year || (y == today.year && m <= today.monthValue)) {
+            var y = window.startYear
+            var m = window.startMonth
+            while (y < window.endYear || (y == window.endYear && m <= window.endMonth)) {
                 val key = "%04d-%02d".format(y, m)
                 if (forceRefresh || !_uiState.value.monthDataMap.containsKey(key)) {
                     monthsToFetch.add(y to m)
@@ -396,9 +621,13 @@ class DashboardViewModel(
                 _uiState.value = _uiState.value.copy(
                     monthDataMap = updatedMonths,
                     semesterData = updatedSemester,
-                    isHeatmapLoading = false
+                    isHeatmapLoading = false,
+                    lastSyncedAtMs = System.currentTimeMillis(),
+                    isShowingCachedData = false
                 )
                 scheduleInsightsRecompute()
+                recomputeExcusedHours()
+                scheduleSnapshotSave()
             } else {
                 _uiState.value = _uiState.value.copy(isHeatmapLoading = false)
             }
@@ -406,21 +635,31 @@ class DashboardViewModel(
     }
 
     private fun scheduleInsightsRecompute() {
-        val snapshotData = _uiState.value.semesterData
-        val snapshotFilter = _uiState.value.heatmapSubjectFilter
+        val state = _uiState.value
+        val snapshotData = state.semesterData
+        val snapshotMonths = state.monthDataMap
+        val snapshotFilter = state.heatmapSubjectFilter
+        val snapshotTerm = state.semesterTerm
         insightsJob?.cancel()
         insightsJob = viewModelScope.launch {
-            val (streaks, weekly, monthly) = withContext(Dispatchers.Default) {
-                Triple(
-                    computeStreaksFromData(snapshotData, snapshotFilter),
-                    computeWeeklyPatternFromData(snapshotData),
-                    computeMonthlyTrendFromData(snapshotData)
-                )
+            val computed = withContext(Dispatchers.Default) {
+                val today = LocalDate.now()
+                val window = resolveSemesterWindow(today, snapshotTerm)
+                val startStr = window.startDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
+                val endStr = window.endDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
+                val scopedData = snapshotData.filterKeys { it in startStr..endStr }
+
+                val streaks = computeStreaksFromData(scopedData, snapshotFilter, endStr)
+                val weekly = computeWeeklyPatternFromData(scopedData)
+                val monthly = computeMonthlyTrendFromData(scopedData)
+                val timetable = computeWeeklyTimetableFromData(snapshotMonths, snapshotData)
+                QuadInsights(streaks, weekly, monthly, timetable)
             }
             _uiState.value = _uiState.value.copy(
-                streaks = streaks,
-                weeklyPattern = weekly,
-                monthlyTrend = monthly
+                streaks = computed.streaks,
+                weeklyPattern = computed.weeklyPattern,
+                monthlyTrend = computed.monthlyTrend,
+                weeklyTimetable = computed.weeklyTimetable
             )
         }
     }
@@ -435,8 +674,11 @@ class DashboardViewModel(
                 is Resource.Success -> {
                     _uiState.value = _uiState.value.copy(
                         iaMarks = res.data,
-                        isIaLoading = false
+                        isIaLoading = false,
+                        lastSyncedAtMs = System.currentTimeMillis(),
+                        isShowingCachedData = false
                     )
+                    scheduleSnapshotSave()
                 }
                 is Resource.Error -> {
                     _uiState.value = _uiState.value.copy(
@@ -454,25 +696,27 @@ class DashboardViewModel(
     // Modals: Absent Dates
     // -----------------------------------------------------------------------
     fun openAbsentModal(subject: SubjectAttendanceDto) {
-        val cleanTarget = subject.subCode.replace(Regex("[^a-zA-Z0-9]"), "").lowercase()
+        val cleanTarget = cleanSubCode(subject.subCode)
         val allDays = mutableMapOf<String, DayAttendanceSummary>()
-        allDays.putAll(_uiState.value.semesterData)
         _uiState.value.monthDataMap.values.forEach { month ->
-            month.forEach { (dateStr, info) ->
-                if (!allDays.containsKey(dateStr)) allDays[dateStr] = info
-            }
+            allDays.putAll(month)
         }
+        allDays.putAll(_uiState.value.semesterData)
 
         val records = mutableListOf<AbsentRecordItem>()
         for ((dateStr, dayInfo) in allDays) {
             dayInfo.classes?.forEach { cls ->
-                val cCode = (cls.subCode ?: "").replace(Regex("[^a-zA-Z0-9]"), "").lowercase()
+                val cCode = cleanSubCode(cls.subCode.orEmpty())
                 val isMatch = cCode == cleanTarget || cls.subCode?.trim() == subject.subCode.trim()
                 if (isMatch && !cls.isPresent) {
+                    val periodStr = cls.period ?: "1"
+                    val recordCode = cls.subCode ?: subject.subCode
                     records.add(
                         AbsentRecordItem(
+                            key = absenceTagKey(recordCode, dateStr, periodStr),
+                            subCode = recordCode,
                             dateStr = dateStr,
-                            period = cls.period ?: "1",
+                            period = periodStr,
                             hours = cls.hoursCount,
                             teacher = cls.teacherName.orEmpty()
                         )
@@ -524,10 +768,10 @@ class DashboardViewModel(
 
     private fun computeStreaksFromData(
         semesterData: Map<String, DayAttendanceSummary>,
-        filterSubCode: String = "ALL"
+        filterSubCode: String = "ALL",
+        endDateStr: String = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
     ): Triple<Int, Int, Int> {
-        val todayStr = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
-        val sortedDates = semesterData.keys.filter { it <= todayStr }.sorted()
+        val sortedDates = semesterData.keys.filter { it <= endDateStr }.sorted()
 
         var bestStreak = 0
         var tempStreak = 0
@@ -603,7 +847,69 @@ class DashboardViewModel(
         }
     }
 
+    private fun computeWeeklyTimetableFromData(
+        monthDataMap: Map<String, Map<String, DayAttendanceSummary>>,
+        semesterData: Map<String, DayAttendanceSummary>
+    ): Map<DayOfWeek, List<TimetableSlot>> {
+        val allDays = sortedMapOf<String, DayAttendanceSummary>()
+        monthDataMap.values.forEach { month -> allDays.putAll(month) }
+        allDays.putAll(semesterData)
+
+        // Most recent non-empty classes on a given weekday define the active slot per period
+        val perDaySlots = mutableMapOf<DayOfWeek, MutableMap<String, TimetableSlot>>()
+        for ((dateStr, summary) in allDays) {
+            val classes = summary.classes
+            if (classes.isNullOrEmpty()) continue
+            val dow = runCatching { LocalDate.parse(dateStr).dayOfWeek }.getOrNull() ?: continue
+            if (dow == DayOfWeek.SUNDAY) continue
+            val dayMap = perDaySlots.getOrPut(dow) { mutableMapOf() }
+            classes.forEachIndexed { idx, cls ->
+                val period = cls.period?.trim()?.ifBlank { "${idx + 1}" } ?: "${idx + 1}"
+                val code = cls.subCode?.trim().orEmpty()
+                val name = cls.subName?.trim().orEmpty()
+                if (code.isNotBlank() || name.isNotBlank()) {
+                    dayMap[period] = TimetableSlot(
+                        period = period,
+                        subCode = code.ifBlank { "SUB" },
+                        subName = name.ifBlank { code.ifBlank { "Course" } },
+                        hours = cls.hoursCount,
+                        teacher = cls.teacherName.orEmpty().trim()
+                    )
+                }
+            }
+        }
+
+        val orderedDays = listOf(
+            DayOfWeek.MONDAY,
+            DayOfWeek.TUESDAY,
+            DayOfWeek.WEDNESDAY,
+            DayOfWeek.THURSDAY,
+            DayOfWeek.FRIDAY,
+            DayOfWeek.SATURDAY
+        )
+        val result = linkedMapOf<DayOfWeek, List<TimetableSlot>>()
+        for (dow in orderedDays) {
+            val map = perDaySlots[dow] ?: continue
+            val sorted = map.values.sortedWith(
+                compareBy<TimetableSlot> { it.period.toIntOrNull() ?: Int.MAX_VALUE }.thenBy { it.period }
+            )
+            if (sorted.isNotEmpty()) {
+                result[dow] = sorted
+            }
+        }
+        return result
+    }
+
+    private data class QuadInsights(
+        val streaks: Triple<Int, Int, Int>,
+        val weeklyPattern: List<DayBarStat>,
+        val monthlyTrend: List<DayBarStat>,
+        val weeklyTimetable: Map<DayOfWeek, List<TimetableSlot>>
+    )
+
     fun resetState() {
+        snapshotSaveJob?.cancel()
+        insightsJob?.cancel()
         _uiState.value = DashboardUiState()
     }
 }

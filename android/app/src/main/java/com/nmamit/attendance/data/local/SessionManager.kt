@@ -5,6 +5,9 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
+import com.nmamit.attendance.data.model.ExcusedAbsenceTag
 import com.nmamit.attendance.data.model.StudentInfo
 import com.nmamit.attendance.data.security.CryptoManager
 import kotlinx.coroutines.flow.Flow
@@ -23,6 +26,9 @@ data class StoredCredentials(
 
 class SessionManager(private val context: Context) {
 
+    val appContext: Context
+        get() = context.applicationContext
+
     companion object {
         private val KEY_SESSION_ID = stringPreferencesKey("session_id")
         private val KEY_LOGIN_ID = stringPreferencesKey("login_id")
@@ -34,10 +40,34 @@ class SessionManager(private val context: Context) {
         private val KEY_BRANCH = stringPreferencesKey("branch")
         private val KEY_SEMESTER = stringPreferencesKey("semester")
         private val KEY_IS_DEMO = booleanPreferencesKey("is_demo")
+        private val KEY_SHORTAGE_ALERTS = booleanPreferencesKey("shortage_alerts_enabled")
+        private val KEY_ALERT_SIGNATURE = stringPreferencesKey("last_alert_signature")
+        private const val EXCUSED_TAGS_PREFIX = "excused_tags_v1_"
+        private const val COURSE_CREDITS_PREFIX = "course_credits_v1_"
     }
+
+    private val gson = Gson()
+    private val excusedMapType = object : TypeToken<Map<String, ExcusedAbsenceTag>>() {}.type
+    private val creditsMapType = object : TypeToken<Map<String, Int>>() {}.type
 
     val sessionIdFlow: Flow<String?> = context.dataStore.data.map { prefs ->
         prefs[KEY_SESSION_ID]
+    }
+
+    val excusedTagsFlow: Flow<Map<String, ExcusedAbsenceTag>> = context.dataStore.data.map { prefs ->
+        val regno = prefs[KEY_REGNO]?.takeIf { it.isNotBlank() } ?: "default"
+        val rawJson = prefs[stringPreferencesKey("$EXCUSED_TAGS_PREFIX$regno")]
+        decodeExcusedTags(rawJson)
+    }
+
+    val courseCreditsFlow: Flow<Map<String, Int>> = context.dataStore.data.map { prefs ->
+        val regno = prefs[KEY_REGNO]?.takeIf { it.isNotBlank() } ?: "default"
+        val rawJson = prefs[stringPreferencesKey("$COURSE_CREDITS_PREFIX$regno")]
+        decodeCourseCredits(rawJson)
+    }
+
+    val shortageAlertsEnabledFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[KEY_SHORTAGE_ALERTS] ?: false
     }
 
     val isDemoFlow: Flow<Boolean> = context.dataStore.data.map { prefs ->
@@ -137,6 +167,70 @@ class SessionManager(private val context: Context) {
                 studentInfo.branch?.let { prefs[KEY_BRANCH] = it }
                 studentInfo.semester?.let { prefs[KEY_SEMESTER] = it }
             }
+        }
+    }
+
+    suspend fun saveExcusedTag(key: String, tag: ExcusedAbsenceTag?) {
+        context.dataStore.edit { prefs ->
+            val regno = prefs[KEY_REGNO]?.takeIf { it.isNotBlank() } ?: "default"
+            val prefKey = stringPreferencesKey("$EXCUSED_TAGS_PREFIX$regno")
+            val current = decodeExcusedTags(prefs[prefKey]).toMutableMap()
+            if (tag == null) {
+                current.remove(key)
+            } else {
+                current[key] = tag
+            }
+            if (current.isEmpty()) {
+                prefs.remove(prefKey)
+            } else {
+                prefs[prefKey] = gson.toJson(current)
+            }
+        }
+    }
+
+    private fun decodeExcusedTags(rawJson: String?): Map<String, ExcusedAbsenceTag> {
+        if (rawJson.isNullOrBlank()) return emptyMap()
+        return runCatching {
+            val parsed: Map<String, ExcusedAbsenceTag>? = gson.fromJson(rawJson, excusedMapType)
+            parsed ?: emptyMap()
+        }.getOrDefault(emptyMap())
+    }
+
+    suspend fun saveCourseCredit(cleanSubCode: String, credits: Int) {
+        context.dataStore.edit { prefs ->
+            val regno = prefs[KEY_REGNO]?.takeIf { it.isNotBlank() } ?: "default"
+            val prefKey = stringPreferencesKey("$COURSE_CREDITS_PREFIX$regno")
+            val current = decodeCourseCredits(prefs[prefKey]).toMutableMap()
+            current[cleanSubCode] = credits.coerceIn(1, 5)
+            prefs[prefKey] = gson.toJson(current)
+        }
+    }
+
+    private fun decodeCourseCredits(rawJson: String?): Map<String, Int> {
+        if (rawJson.isNullOrBlank()) return emptyMap()
+        return runCatching {
+            val parsed: Map<String, Int>? = gson.fromJson(rawJson, creditsMapType)
+            parsed ?: emptyMap()
+        }.getOrDefault(emptyMap())
+    }
+
+    suspend fun setShortageAlertsEnabled(enabled: Boolean) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_SHORTAGE_ALERTS] = enabled
+        }
+    }
+
+    suspend fun isShortageAlertsEnabled(): Boolean {
+        return context.dataStore.data.first()[KEY_SHORTAGE_ALERTS] ?: false
+    }
+
+    suspend fun getLastAlertSignature(): String {
+        return context.dataStore.data.first()[KEY_ALERT_SIGNATURE].orEmpty()
+    }
+
+    suspend fun setLastAlertSignature(sig: String) {
+        context.dataStore.edit { prefs ->
+            prefs[KEY_ALERT_SIGNATURE] = sig
         }
     }
 

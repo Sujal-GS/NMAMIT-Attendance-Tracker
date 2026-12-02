@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
 import com.nmamit.attendance.data.local.SessionManager
 import com.nmamit.attendance.data.remote.NetworkClient
 import com.nmamit.attendance.data.repository.AttendanceRepository
@@ -16,6 +17,8 @@ import com.nmamit.attendance.ui.auth.AuthViewModel
 import com.nmamit.attendance.ui.dashboard.DashboardViewModel
 import com.nmamit.attendance.ui.navigation.AppNavGraph
 import com.nmamit.attendance.ui.theme.NMAMITAttendanceTheme
+import com.nmamit.attendance.worker.AlertScheduler
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -56,6 +59,12 @@ class MainActivity : ComponentActivity() {
             cookieJar = portalClient.cookieJar,
             sessionManager = sessionManager
         )
+
+        lifecycleScope.launch {
+            if (sessionManager.isShortageAlertsEnabled()) {
+                AlertScheduler.syncSchedule(applicationContext, true)
+            }
+        }
 
         setContent {
             NMAMITAttendanceTheme {

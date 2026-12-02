@@ -4,6 +4,7 @@ import com.google.gson.Gson
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.nmamit.attendance.data.local.OfflineCacheManager
 import com.nmamit.attendance.data.local.SessionManager
 import com.nmamit.attendance.data.model.*
 import com.nmamit.attendance.data.remote.AttendanceApiService
@@ -27,6 +28,7 @@ class AttendanceRepository(
     private val sessionManager: SessionManager
 ) {
     private val gson = Gson()
+    private val offlineCacheManager = OfflineCacheManager(sessionManager.appContext)
     private val reloginMutex = Mutex()
     @Volatile
     private var lastReloginAtMs: Long = 0L
@@ -35,6 +37,9 @@ class AttendanceRepository(
     val sessionIdFlow: Flow<String?> = sessionManager.sessionIdFlow
     val studentInfoFlow: Flow<StudentInfo?> = sessionManager.studentInfoFlow
     val isDemoFlow: Flow<Boolean> = sessionManager.isDemoFlow
+    val excusedTagsFlow: Flow<Map<String, ExcusedAbsenceTag>> = sessionManager.excusedTagsFlow
+    val courseCreditsFlow: Flow<Map<String, Int>> = sessionManager.courseCreditsFlow
+    val shortageAlertsEnabledFlow: Flow<Boolean> = sessionManager.shortageAlertsEnabledFlow
 
     companion object {
         private val UNIV_REGEX = Regex("^[a-zA-Z0-9_-]{1,10}$")
@@ -60,6 +65,46 @@ class AttendanceRepository(
 
     fun clearCache() {
         dailyCache.clear()
+    }
+
+    suspend fun setExcusedAbsenceTag(key: String, tag: ExcusedAbsenceTag?) = withContext(Dispatchers.IO) {
+        sessionManager.saveExcusedTag(key, tag)
+    }
+
+    suspend fun setCourseCredit(cleanSubCode: String, credits: Int) = withContext(Dispatchers.IO) {
+        sessionManager.saveCourseCredit(cleanSubCode, credits)
+    }
+
+    suspend fun setShortageAlertsEnabled(enabled: Boolean) = withContext(Dispatchers.IO) {
+        sessionManager.setShortageAlertsEnabled(enabled)
+    }
+
+    suspend fun loadOfflineSnapshot(): OfflineSnapshot? = withContext(Dispatchers.IO) {
+        val regno = sessionManager.getRegno()
+        if (regno.isBlank()) null else offlineCacheManager.loadSnapshot(regno)
+    }
+
+    suspend fun saveOfflineSnapshot(
+        subjects: List<SubjectAttendanceDto>,
+        iaMarks: List<IAMarkItem>,
+        monthDataMap: Map<String, Map<String, DayAttendanceSummary>>,
+        semesterData: Map<String, DayAttendanceSummary>,
+        syncedAtMs: Long
+    ) = withContext(Dispatchers.IO) {
+        val regno = sessionManager.getRegno()
+        if (regno.isNotBlank()) {
+            offlineCacheManager.saveSnapshot(
+                OfflineSnapshot(
+                    regno = regno,
+                    lastSyncedAtMs = syncedAtMs,
+                    subjects = subjects,
+                    iaMarks = iaMarks,
+                    monthDataMap = monthDataMap,
+                    semesterData = semesterData
+                )
+            )
+            com.nmamit.attendance.ui.widget.AttendanceWidgetUpdater.refreshAll(sessionManager.appContext)
+        }
     }
 
     private fun sanitizeUniv(raw: String): String {

@@ -1,64 +1,104 @@
-# 📱 NMAMIT Attendance Tracker — Native Android App (Kotlin)
+# 📱 NMAMIT Attendance Tracker — Native Android App (`v1.1.0`)
 
-A native Android app built using **Kotlin** and **Jetpack Compose (Material 3)** that connects to your existing Express proxy backend (`server.js`) to display real-time student attendance, margins, danger alerts, and predictive what-if projections.
+<p align="center">
+  <img src="https://img.shields.io/badge/Version-v1.1.0-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Version v1.1.0" />
+  <img src="https://img.shields.io/badge/Kotlin-2.0.20-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin 2.0.20" />
+  <img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
+  <img src="https://img.shields.io/badge/Min%20SDK-26%20(Android%208.0+)-000000?style=for-the-badge" alt="Min SDK 26" />
+</p>
 
----
+<p align="center">
+  <a href="https://github.com/Sujal-GS/NMAMIT-Attendance-Tracker/releases/latest"><strong>⬇️ Download Latest Release APK</strong></a>
+</p>
 
-## 🏗️ Architecture & Features
-
-- **Modern Tech Stack:**
-  - **Jetpack Compose + Material 3:** Declarative UI with cyber-inspired dark aesthetics (`#0B0F19`, `#00E5FF`).
-  - **Retrofit 2 + OkHttp:** Type-safe REST client with automatic `x-session-id` header injection via `AuthInterceptor`.
-  - **Encrypted Session DataStore:** Secure local storage for token preservation across app launches.
-  - **MVVM Architecture:** Clean separation of concerns with `StateFlow` and Coroutines.
-- **Key Features:**
-  - 🔑 **Captcha-Protected Portal Login:** Automatically loads and refreshes portal captchas.
-  - 🧪 **One-Tap Demo Mode:** Test all features instantly without requiring university portal credentials.
-  - 📊 **Hero Circular Progress Dial:** Visual gauge of total attendance percentage and conducted hours.
-  - 🚨 **Danger Radar (<75%):** Automatically flags subjects under the mandatory university threshold and calculates exact recovery classes needed.
-  - 🧮 **Bunk Budget Calculator:** Shows how many future classes you can safely miss while remaining above 75% or 85%.
-  - 🔮 **What-If Simulator:** Interactive sliders allowing students to simulate attending or missing upcoming classes per course.
+A **standalone, production-ready native Android application** built with **Kotlin** and **Jetpack Compose (Material 3 + Haze Liquid Glass)**. It connects **directly over HTTPS** to the NITTE / NMAMIT University Solutions portal (`studentportal.universitysolutions.in`)—requiring **no external proxy server**—to deliver real-time attendance analytics, multi-day leave planning, CIE/IA mark sheets, offline snapshots, a home screen widget, and background shortage alerts.
 
 ---
 
-## 🚀 How to Run in Android Studio
+## 📸 Screenshots
 
-### 1. Open the Project
-1. Launch **Android Studio (Hedgehog, Iguana, Koala, Ladybug, or newer)**.
-2. Select **Open** and choose this `android` folder (`c:\CORE\Side QUESTS\attendance tracker 2\android`).
-3. Let Gradle sync project dependencies.
+<table>
+  <tr>
+    <td align="center" width="20%">
+      <img src="../docs/screenshots/android-login.png" alt="Login Screen" width="200" /><br />
+      <sub><strong>Captcha Login Gate</strong></sub>
+    </td>
+    <td align="center" width="20%">
+      <img src="../docs/screenshots/android-calendar.png" alt="Calendar Tab" width="200" /><br />
+      <sub><strong>Calendar &amp; Period Log</strong></sub>
+    </td>
+    <td align="center" width="20%">
+      <img src="../docs/screenshots/android-planner.png" alt="Subject Planner & Simulator" width="200" /><br />
+      <sub><strong>Planner &amp; What-If Sim</strong></sub>
+    </td>
+    <td align="center" width="20%">
+      <img src="../docs/screenshots/android-matrix.png" alt="Activity Matrix Heatmap" width="200" /><br />
+      <sub><strong>Activity Matrix &amp; Insights</strong></sub>
+    </td>
+    <td align="center" width="20%">
+      <img src="../docs/screenshots/android-ia-marks.png" alt="IA Marks Sheet" width="200" /><br />
+      <sub><strong>CIE / IA Marks Sheet</strong></sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
-### 2. Configure Backend API Endpoint
+## 🏗️ Architecture & Key Features
 
-Make sure your Node.js backend is running:
+### 🔐 Security & Direct Networking
+- **Direct HTTPS Portal Client:** `OkHttp 4` + `Retrofit 2` + `PortalCookieJar` with Modern TLS and IPv4-first DNS resolution (`NetworkClient.kt`)—eliminates emulator/Wi-Fi IPv6 timeouts and removes any dependency on `server.js`.
+- **Hardware-Backed Credential Vault:** Encrypts saved credentials locally using **AES-256-GCM** backed by **Android KeyStore (`TEE`/`StrongBox`)** (`CryptoManager.kt`) and `DataStore Preferences` (`SessionManager.kt`), enabling automatic silent session recovery.
+- **Captcha-Protected Portal Login:** Fetches and refreshes portal captchas directly from the university portal.
+
+### 🎨 Liquid Glass UI & Navigation
+- **Apple Liquid Glass Design:** Pure dark `#000000` canvas with real-time backdrop blur (`dev.chrisbanes.haze:haze:1.3.1`), frosted glass cards, collapsible header, and a floating iOS-style bottom dock.
+- **Smooth `HorizontalPager` + Pull-to-Refresh:** Swipe or tap between all 4 tabs, with `GlassPullToRefreshBox` enabled across Calendar, Planner, Matrix, and IA Marks.
+
+### 📊 Four Interactive Dashboard Tabs
+1. **Calendar Log (`CalendarTab.kt`):**
+   - Interactive monthly grid with `Present`, `Partial`, and `Absent` status indicators and monthly attendance stats.
+   - Tapping any date smoothly auto-scrolls (`animateScrollBy`) to the period-by-period timetable log.
+2. **Subject Planner (`SubjectPlannerTab.kt`):**
+   - Overall aggregate ring (`OverallMetricRing`) and per-subject attendance cards with **75% (Min)**, **85% (Optimal)**, and **90% (Distinction)** target pills.
+   - Quick search, sorting (**Lowest %**, **Least Bunk Buffer**), and **Below Target** filtering.
+   - **Absent Dates & Local Condonation Tags (`DashboardModals.kt`):** Inspect missed classes per subject and tag absences locally as *Medical*, *Duty / Event*, or *Wrong Mark* with personal notes to preview your corrected percentage alongside the official portal percentage.
+   - **What-If Sandbox:** Toggle between **Quick Sim** (individual subject or overall +/- classes) and **Leave Planner** (multi-day planned leave impact simulator).
+3. **Activity Matrix (`ActivityMatrixTab.kt`):**
+   - GitHub-style semester contribution heatmap with **Auto Sem**, **Odd (Aug–Dec)**, and **Even (Jan–Jun)** window selectors and subject filtering.
+   - Computes attendance streaks, weakest/strongest weekday patterns, and monthly attendance trends.
+4. **IA Marks / CIE (`IaMarksTab.kt`):**
+   - Summary hero card (`AVG CIE /50`, evaluated courses, highest score) with toggleable **Cards View** and **Full Table** modes, plus `< 20/50` low-CIE warning indicators.
+
+### ⚡ Offline, Widgets, Alerts & Updates
+- **Offline Snapshot Cache (`OfflineCacheManager.kt`):** Saves attendance, calendar months, heatmap, and IA marks to internal JSON snapshots so the app opens instantly even without internet, showing `SYNCED` vs `CACHED` status in the header.
+- **Jetpack Glance Home Screen Widget (`AttendanceWidget.kt`):** Shows aggregate percentage, safe bunk buffer or recovery hours needed, today's attendance count, and lowest subject directly on the Android home screen.
+- **WorkManager Shortage Alerts (`AttendanceSyncWorker.kt`, `AlertScheduler.kt`):** Periodic 12-hour background sync refreshes widget data and fires notifications when any subject drops below critical thresholds.
+- **In-App Auto-Updater (`AppUpdateChecker.kt`, `AppUpdateModal.kt`):** Checks GitHub Releases (`Sujal-GS/NMAMIT-Attendance-Tracker`) on launch and displays release notes with a direct APK download button when a newer version is available.
+
+---
+
+## 🚀 Building & Running in Android Studio
+
+### Prerequisites
+- **Android Studio:** Ladybug / Meerkat or newer (supports AGP `8.13.2`)
+- **JDK:** Java 17
+- **Android SDK:** `compileSdk 34`, `minSdk 26`, `targetSdk 34`
+
+### Steps
+1. Open **Android Studio** and select **Open** → choose the `android/` directory.
+2. Wait for **Gradle Sync** to finish.
+3. Connect a physical Android device (USB Debugging enabled) or launch an Android Emulator (API 26+).
+4. Click **Run** (`Shift + F10`) to build and launch `:app`.
+
+### CLI Gradle Commands
 ```bash
-# In the root attendance tracker folder:
-node server.js
+# Build Debug APK
+./gradlew :app:assembleDebug
+
+# Build Minified Release APK (R8 + resource shrinking enabled)
+./gradlew :app:assembleRelease
 ```
-
-Open `app/src/main/java/com/nmamit/attendance/data/remote/NetworkClient.kt` and set `baseUrl` according to your test environment:
-
-```kotlin
-// Option 1: Running on Android Studio Emulator
-var baseUrl: String = "http://10.0.2.2:3050/"
-
-// Option 2: Running on Physical Android Phone via USB / Wi-Fi
-// (Replace with your computer's local Wi-Fi IPv4 address)
-var baseUrl: String = "http://192.168.1.15:3050/"
-
-// Option 3: Running against Production Deployed Backend (Vercel / Render)
-var baseUrl: String = "https://your-attendance-tracker.vercel.app/"
-```
-
-> **Note:** Cleartext HTTP traffic is already pre-configured in `network_security_config.xml` so local development works smoothly without needing an SSL certificate.
-
----
-
-### 3. Run the App
-- Press **Shift + F10** or click the **Play** button in Android Studio.
-- On the Login screen, click **"Explore Demo Mode"** to test with mock data, or sign in with your real USN and university portal password.
 
 ---
 
@@ -72,23 +112,37 @@ android/
 │   │   ├── java/com/nmamit/attendance/
 │   │   │   ├── MainActivity.kt
 │   │   │   ├── data/
-│   │   │   │   ├── local/SessionManager.kt       # DataStore session manager
-│   │   │   │   ├── model/Models.kt               # DTOs & Bunk/Recovery formulas
-│   │   │   │   ├── remote/AttendanceApiService.kt# Retrofit REST interface
-│   │   │   │   ├── remote/AuthInterceptor.kt     # Injects x-session-id
-│   │   │   │   ├── remote/NetworkClient.kt       # Base URL & OkHttp config
-│   │   │   │   └── repository/AttendanceRepository.kt
+│   │   │   │   ├── local/
+│   │   │   │   │   ├── OfflineCacheManager.kt    # JSON snapshot cache for offline boot
+│   │   │   │   │   └── SessionManager.kt         # DataStore encrypted session persistence
+│   │   │   │   ├── model/Models.kt               # DTOs, bunk/recovery math, excuse tags
+│   │   │   │   ├── remote/
+│   │   │   │   │   ├── AppUpdateChecker.kt       # GitHub Releases APK update checker
+│   │   │   │   │   ├── AttendanceApiService.kt   # Portal Retrofit API interface
+│   │   │   │   │   ├── AuthInterceptor.kt
+│   │   │   │   │   ├── NetworkClient.kt          # Direct Modern TLS + IPv4-first OkHttp
+│   │   │   │   │   └── PortalCookieJar.kt        # Persistent portal cookie jar
+│   │   │   │   ├── repository/
+│   │   │   │   │   ├── AttendanceRepository.kt   # Direct portal auth, sync & auto-relogin
+│   │   │   │   │   └── DemoDataProvider.kt       # Offline sample dataset
+│   │   │   │   └── security/CryptoManager.kt     # Android KeyStore AES-256-GCM vault
 │   │   │   ├── ui/
-│   │   │   │   ├── auth/LoginScreen.kt           # Captcha & Login UI
-│   │   │   │   ├── auth/AuthViewModel.kt
-│   │   │   │   ├── dashboard/DashboardScreen.kt  # Attendance list & radar
-│   │   │   │   ├── dashboard/DashboardViewModel.kt
-│   │   │   │   ├── dashboard/components/         # SubjectCard & Progress ring
-│   │   │   │   ├── simulator/WhatIfSimulatorScreen.kt # Interactive sliders
+│   │   │   │   ├── auth/                         # Captcha Login UI & AuthViewModel
+│   │   │   │   ├── components/                   # LiquidGlassComponents, PullToRefresh, UpdateModal
+│   │   │   │   ├── dashboard/
+│   │   │   │   │   ├── DashboardScreen.kt        # Collapsible header, HorizontalPager & dock
+│   │   │   │   │   ├── DashboardViewModel.kt     # State management & analytics engine
+│   │   │   │   │   ├── components/               # SubjectCard, OverallMetricRing, AbsentDatesModal
+│   │   │   │   │   └── tabs/                     # CalendarTab, SubjectPlannerTab, ActivityMatrixTab, IaMarksTab
 │   │   │   │   ├── navigation/NavGraph.kt
-│   │   │   │   └── theme/                        # Cyber dark palette & typography
-│   │   └── res/                                  # Icons, strings, network security
-│   └── build.gradle.kts
-├── settings.gradle.kts
-└── build.gradle.kts
+│   │   │   │   ├── simulator/WhatIfSimulatorScreen.kt
+│   │   │   │   ├── theme/                        # Dark Liquid Glass palette & typography
+│   │   │   │   └── widget/                       # Jetpack Glance Home Screen Widget
+│   │   │   └── worker/
+│   │   │       ├── AlertScheduler.kt             # 12h WorkManager periodic scheduling
+│   │   │       └── AttendanceSyncWorker.kt       # Background sync & shortage notifications
+│   │   └── res/                                  # Icons, strings, XML widget provider
+│   └── build.gradle.kts                          # AGP module config (v1.1.0, versionCode 3)
+├── build.gradle.kts                              # AGP 8.13.2, Kotlin 2.0.20
+└── settings.gradle.kts
 ```

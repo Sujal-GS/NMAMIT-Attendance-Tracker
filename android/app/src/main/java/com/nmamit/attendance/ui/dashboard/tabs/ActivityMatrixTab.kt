@@ -43,7 +43,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nmamit.attendance.data.model.DayAttendanceSummary
+import com.nmamit.attendance.data.model.SemesterTerm
 import com.nmamit.attendance.data.model.SubjectAttendanceDto
+import com.nmamit.attendance.ui.components.GlassPullToRefreshBox
 import com.nmamit.attendance.ui.components.GlassSelectDropdown
 import com.nmamit.attendance.ui.components.GlassSubCard
 import com.nmamit.attendance.ui.components.LiquidGlassCard
@@ -51,10 +53,12 @@ import com.nmamit.attendance.ui.components.SectionTag
 import com.nmamit.attendance.ui.components.bouncyClickable
 import com.nmamit.attendance.ui.dashboard.DashboardUiState
 import com.nmamit.attendance.ui.dashboard.DayBarStat
+import com.nmamit.attendance.ui.dashboard.resolveSemesterWindow
 import com.nmamit.attendance.ui.theme.*
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -74,11 +78,18 @@ fun ActivityMatrixTab(
     monthlyTrend: List<DayBarStat>,
     getFilteredDayStats: (String, String) -> Pair<Int, Int>,
     onSelectSubjectFilter: (String) -> Unit,
-    onJumpToDate: (String) -> Unit
+    onSelectSemesterTerm: (SemesterTerm) -> Unit,
+    onJumpToDate: (String) -> Unit,
+    onRefreshMatrix: () -> Unit
 ) {
     var selectedCellDate by remember { mutableStateOf<String?>(null) }
 
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    GlassPullToRefreshBox(
+        isLoading = uiState.isHeatmapLoading,
+        onRefresh = onRefreshMatrix,
+        modifier = Modifier.fillMaxSize()
+    ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = navBottom + 92.dp),
@@ -96,6 +107,10 @@ fun ActivityMatrixTab(
                 onSelectSubjectFilter = {
                     selectedCellDate = null
                     onSelectSubjectFilter(it)
+                },
+                onSelectSemesterTerm = {
+                    selectedCellDate = null
+                    onSelectSemesterTerm(it)
                 },
                 onSelectCell = { dateStr ->
                     selectedCellDate = if (selectedCellDate == dateStr) null else dateStr
@@ -147,6 +162,7 @@ fun ActivityMatrixTab(
             )
         }
     }
+    }
 }
 
 @Composable
@@ -156,6 +172,7 @@ private fun HeatmapCard(
     selectedCellDate: String?,
     getFilteredDayStats: (String, String) -> Pair<Int, Int>,
     onSelectSubjectFilter: (String) -> Unit,
+    onSelectSemesterTerm: (SemesterTerm) -> Unit,
     onSelectCell: (String) -> Unit,
     onJumpToDate: (String) -> Unit
 ) {
@@ -183,27 +200,37 @@ private fun HeatmapCard(
 
     val today = remember { LocalDate.now() }
     val todayStr = remember(today) { today.format(DateTimeFormatter.ISO_LOCAL_DATE) }
-    val weeks = remember(today) {
-        val startYear = if (today.monthValue < 8) today.year - 1 else today.year
-        val aug1 = LocalDate.of(startYear, 8, 1)
-        val startMonday = aug1.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-        List(22) { w ->
+    val window = remember(today, uiState.semesterTerm) {
+        resolveSemesterWindow(today, uiState.semesterTerm)
+    }
+    val semStartStr = remember(window) { window.startDate.format(DateTimeFormatter.ISO_LOCAL_DATE) }
+    val semEndStr = remember(window) { window.endDate.format(DateTimeFormatter.ISO_LOCAL_DATE) }
+    val weeks = remember(window) {
+        val startMonday = window.startDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+        val termLastDay = if (window.startMonth <= 6) {
+            LocalDate.of(window.startYear, 6, 30)
+        } else {
+            LocalDate.of(window.startYear, 12, 31)
+        }
+        val weeksCount = (ChronoUnit.WEEKS.between(startMonday, termLastDay).toInt() + 1).coerceIn(22, 27)
+        List(weeksCount) { w ->
             List(7) { d -> startMonday.plusDays((w * 7 + d).toLong()) }
         }
     }
+    val weekCount = weeks.size
 
-    // Precompute flat date strings & attendance levels so the 22x7 Canvas renders in < 0.3ms
+    // Precompute flat date strings & attendance levels so the Canvas renders in < 0.3ms
     val dateGrid = remember(weeks) {
-        Array(22) { w ->
+        Array(weeks.size) { w ->
             Array(7) { d -> weeks[w][d].format(DateTimeFormatter.ISO_LOCAL_DATE) }
         }
     }
 
-    val levelGrid = remember(dateGrid, uiState.semesterData, uiState.heatmapSubjectFilter, todayStr) {
-        Array(22) { w ->
+    val levelGrid = remember(dateGrid, uiState.semesterData, uiState.heatmapSubjectFilter, todayStr, semStartStr, semEndStr) {
+        Array(dateGrid.size) { w ->
             IntArray(7) { d ->
                 val dStr = dateGrid[w][d]
-                if (dStr > todayStr) -1
+                if (dStr > todayStr || dStr < semStartStr || dStr > semEndStr) -1
                 else {
                     val (att, cond) = getFilteredDayStats(dStr, uiState.heatmapSubjectFilter)
                     when {
@@ -251,14 +278,14 @@ private fun HeatmapCard(
     val cellGapPx = remember(density) { with(density) { cellGap.toPx() } }
     val stepPx = cellSizePx + cellGapPx
 
-    val gridWidth = colWidth * 22 - cellGap
+    val gridWidth = colWidth * weekCount - cellGap
     val gridHeight = cellSize * 7 + cellGap * 6
 
     val waveProgress = remember { Animatable(0f) }
-    LaunchedEffect(uiState.heatmapSubjectFilter) {
+    LaunchedEffect(uiState.heatmapSubjectFilter, uiState.semesterTerm) {
         waveProgress.snapTo(0f)
         waveProgress.animateTo(
-            targetValue = 1.35f,
+            targetValue = 1.45f,
             animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing)
         )
     }
@@ -314,6 +341,41 @@ private fun HeatmapCard(
         }
 
         Spacer(modifier = Modifier.height(12.dp))
+
+        Text(
+            text = "Semester Window:",
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = ForegroundMuted
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            SemesterTerm.entries.forEach { term ->
+                val isSelected = uiState.semesterTerm == term
+                Box(
+                    modifier = Modifier
+                        .bouncyClickable { onSelectSemesterTerm(term) }
+                        .clip(PillShape)
+                        .background(if (isSelected) Foreground else GlassSubCardBg)
+                        .border(1.dp, if (isSelected) Foreground else GlassBorder, PillShape)
+                        .padding(horizontal = 11.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = term.label,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isSelected) BgCanvas else ForegroundMuted
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
 
         Text(
             text = "Filter Subject:",
@@ -412,21 +474,21 @@ private fun HeatmapCard(
                     val roseGlowBase = remember { Rose }
                     val ringPadBase = remember(density) { with(density) { 2.dp.toPx() } }
 
-                    // Single high-speed Canvas replacing 154 Box composables + 462 animations
+                    // Single high-speed Canvas replacing 150+ Box composables
                     Canvas(
                         modifier = Modifier
                             .width(gridWidth)
                             .height(gridHeight)
-                            .pointerInput(dateGrid, todayStr) {
+                            .pointerInput(dateGrid, todayStr, semStartStr, semEndStr) {
                                 detectTapGestures { offset ->
                                     val w = (offset.x / stepPx).toInt()
                                     val d = (offset.y / stepPx).toInt()
-                                    if (w in 0 until 22 && d in 0 until 7) {
+                                    if (w in 0 until weekCount && d in 0 until 7) {
                                         val inCellX = (offset.x - w * stepPx) <= cellSizePx
                                         val inCellY = (offset.y - d * stepPx) <= cellSizePx
                                         if (inCellX && inCellY) {
                                             val dStr = dateGrid[w][d]
-                                            if (dStr <= todayStr) {
+                                            if (dStr <= todayStr && dStr >= semStartStr && dStr <= semEndStr) {
                                                 onSelectCell(dStr)
                                             }
                                         }
@@ -440,8 +502,8 @@ private fun HeatmapCard(
                         val ringSz = Size(cellSizePx + ringPad * 2, cellSizePx + ringPad * 2)
                         val ringCorner = CornerRadius(cr + ringPad, cr + ringPad)
 
-                        for (w in 0 until 22) {
-                            val colReveal = ((wave - w * 0.016f) * 2.8f).coerceIn(0f, 1f)
+                        for (w in 0 until weekCount) {
+                            val colReveal = ((wave - w * 0.015f) * 2.8f).coerceIn(0f, 1f)
                             if (colReveal <= 0.02f) continue
                             val x = w * stepPx
                             for (d in 0 until 7) {
@@ -703,12 +765,17 @@ private fun SmartInsightsSection(
             .filter { it.conductedInt > 0 }
             .maxWithOrNull(compareBy<SubjectAttendanceDto> { it.percentage }.thenBy { it.conductedInt })
     }
-    val (totalMissed, missedPct) = remember(uiState.semesterData) {
+    val (totalMissed, missedPct) = remember(uiState.semesterData, uiState.semesterTerm) {
+        val window = resolveSemesterWindow(LocalDate.now(), uiState.semesterTerm)
+        val startStr = window.startDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
+        val endStr = window.endDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
         var totalCond = 0
         var totalAtt = 0
-        uiState.semesterData.values.forEach {
-            totalCond += it.conducted
-            totalAtt += it.attended
+        uiState.semesterData.forEach { (dateStr, day) ->
+            if (dateStr in startStr..endStr) {
+                totalCond += day.conducted
+                totalAtt += day.attended
+            }
         }
         val missed = maxOf(0, totalCond - totalAtt)
         val pct = if (totalCond > 0) (missed.toDouble() / totalCond) * 100.0 else 0.0
