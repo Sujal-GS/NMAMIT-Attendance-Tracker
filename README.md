@@ -33,32 +33,38 @@ The project ships in **two complete, production-ready platforms**:
 
 > **No backend server required:** The Android app communicates directly with `studentportal.universitysolutions.in` over Modern TLS with an IPv4-first DNS resolver and persistent session cookie jar, while storing credentials locally inside hardware-backed Android KeyStore (`TEE`/`StrongBox`).
 
-### 📸 Android App Screenshots
+### 📸 Android App & Home Screen Widget Screenshots
 
 <table>
   <tr>
-    <td align="center" width="20%">
-      <img src="docs/screenshots/android-login.png" alt="Android Login Screen" width="200" /><br />
+    <td align="center" width="16.6%">
+      <img src="docs/screenshots/android-login.png" alt="Android Login Screen" width="180" /><br />
       <sub><strong>Captcha Login Gate</strong></sub>
     </td>
-    <td align="center" width="20%">
-      <img src="docs/screenshots/android-calendar.png" alt="Android Calendar Log" width="200" /><br />
+    <td align="center" width="16.6%">
+      <img src="docs/screenshots/android-calendar.png" alt="Android Calendar Log" width="180" /><br />
       <sub><strong>Calendar &amp; Period Log</strong></sub>
     </td>
-    <td align="center" width="20%">
-      <img src="docs/screenshots/android-planner.png" alt="Android Subject Planner & Simulator" width="200" /><br />
+    <td align="center" width="16.6%">
+      <img src="docs/screenshots/android-planner.png" alt="Android Subject Planner & Simulator" width="180" /><br />
       <sub><strong>Planner &amp; What-If Sim</strong></sub>
     </td>
-    <td align="center" width="20%">
-      <img src="docs/screenshots/android-matrix.png" alt="Android Activity Matrix" width="200" /><br />
+    <td align="center" width="16.6%">
+      <img src="docs/screenshots/android-matrix.png" alt="Android Activity Matrix" width="180" /><br />
       <sub><strong>Activity Matrix &amp; Insights</strong></sub>
     </td>
-    <td align="center" width="20%">
-      <img src="docs/screenshots/android-ia-marks.png" alt="Android IA Marks Sheet" width="200" /><br />
+    <td align="center" width="16.6%">
+      <img src="docs/screenshots/android-ia-marks.png" alt="Android IA Marks Sheet" width="180" /><br />
       <sub><strong>CIE / IA Marks Sheet</strong></sub>
+    </td>
+    <td align="center" width="16.6%">
+      <img src="docs/screenshots/android-widget.png" alt="Android Home Screen Widget" width="180" /><br />
+      <sub><strong>Home Screen Widget</strong></sub>
     </td>
   </tr>
 </table>
+
+> **Includes a Native Home Screen Widget:** Pin the **NMAMIT Attendance** widget directly to your Android home screen for instant, scrollable subject-by-subject attendance %, safe skip buffers, and recovery counts without opening the app.
 
 ### ✨ Android App Highlights
 
@@ -72,7 +78,7 @@ The project ships in **two complete, production-ready platforms**:
 - **🟩 Activity Matrix:** GitHub-style semester contribution heatmap with **Auto Sem**, **Odd (Aug–Dec)**, and **Even (Jan–Jun)** window pills, subject filtering, attendance streak stats, and day-of-week / monthly trend charts.
 - **📊 CIE / IA Marks Sheet:** Summary hero card (`AVG CIE /50`, evaluated courses, top score), toggleable **Cards View** and **Full Table** layouts, and low-CIE (`< 20/50`) warning badges.
 - **💾 Offline Snapshot Cache:** Persists your last synced attendance, calendar months, heatmap, and IA marks locally (`OfflineCacheManager`) for instant startup and offline viewing with clear `SYNCED` / `CACHED` status indicators.
-- **🧩 Jetpack Glance Home Screen Widget:** Displays live aggregate percentage, safe bunk buffer or recovery classes needed, today's attendance, and lowest subject right on your home screen.
+- **🧩 Jetpack Glance Home Screen Widget:** Displays a compact overall summary header (`%`, total attended/conducted, safe bunk/recovery buffer, sync time) alongside a scrollable **subject-by-subject attendance list** with color-coded percentages and per-subject bunk/recovery margins right on your home screen.
 - **🔔 WorkManager Shortage Alerts:** Optional 12-hour background sync (`AttendanceSyncWorker`) that refreshes widget data and sends notifications if any subject drops below 85% / 75%.
 - **🔄 In-App GitHub Release Updater:** Checks `Sujal-GS/NMAMIT-Attendance-Tracker` releases on startup and prompts with release notes and direct APK download when a new version is published.
 

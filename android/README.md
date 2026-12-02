@@ -15,32 +15,38 @@ A **standalone, production-ready native Android application** built with **Kotli
 
 ---
 
-## 📸 Screenshots
+## 📸 Screenshots (App & Home Screen Widget)
 
 <table>
   <tr>
-    <td align="center" width="20%">
-      <img src="../docs/screenshots/android-login.png" alt="Login Screen" width="200" /><br />
+    <td align="center" width="16.6%">
+      <img src="../docs/screenshots/android-login.png" alt="Login Screen" width="180" /><br />
       <sub><strong>Captcha Login Gate</strong></sub>
     </td>
-    <td align="center" width="20%">
-      <img src="../docs/screenshots/android-calendar.png" alt="Calendar Tab" width="200" /><br />
+    <td align="center" width="16.6%">
+      <img src="../docs/screenshots/android-calendar.png" alt="Calendar Tab" width="180" /><br />
       <sub><strong>Calendar &amp; Period Log</strong></sub>
     </td>
-    <td align="center" width="20%">
-      <img src="../docs/screenshots/android-planner.png" alt="Subject Planner & Simulator" width="200" /><br />
+    <td align="center" width="16.6%">
+      <img src="../docs/screenshots/android-planner.png" alt="Subject Planner & Simulator" width="180" /><br />
       <sub><strong>Planner &amp; What-If Sim</strong></sub>
     </td>
-    <td align="center" width="20%">
-      <img src="../docs/screenshots/android-matrix.png" alt="Activity Matrix Heatmap" width="200" /><br />
+    <td align="center" width="16.6%">
+      <img src="../docs/screenshots/android-matrix.png" alt="Activity Matrix Heatmap" width="180" /><br />
       <sub><strong>Activity Matrix &amp; Insights</strong></sub>
     </td>
-    <td align="center" width="20%">
-      <img src="../docs/screenshots/android-ia-marks.png" alt="IA Marks Sheet" width="200" /><br />
+    <td align="center" width="16.6%">
+      <img src="../docs/screenshots/android-ia-marks.png" alt="IA Marks Sheet" width="180" /><br />
       <sub><strong>CIE / IA Marks Sheet</strong></sub>
+    </td>
+    <td align="center" width="16.6%">
+      <img src="../docs/screenshots/android-widget.png" alt="Home Screen Widget" width="180" /><br />
+      <sub><strong>Home Screen Widget</strong></sub>
     </td>
   </tr>
 </table>
+
+> **Home Screen Widget Included:** Add the resizable Jetpack Glance **NMAMIT Attendance** widget to your Android home screen to view overall attendance %, safe bunk margin, and a scrollable summary of all subjects at a glance.
 
 ---
 
@@ -72,7 +78,7 @@ A **standalone, production-ready native Android application** built with **Kotli
 
 ### ⚡ Offline, Widgets, Alerts & Updates
 - **Offline Snapshot Cache (`OfflineCacheManager.kt`):** Saves attendance, calendar months, heatmap, and IA marks to internal JSON snapshots so the app opens instantly even without internet, showing `SYNCED` vs `CACHED` status in the header.
-- **Jetpack Glance Home Screen Widget (`AttendanceWidget.kt`):** Shows aggregate percentage, safe bunk buffer or recovery hours needed, today's attendance count, and lowest subject directly on the Android home screen.
+- **Jetpack Glance Home Screen Widget (`AttendanceWidget.kt`):** Displays an overall summary header (aggregate %, attended/conducted ratio, safe skip/recovery margin, sync time) plus a scrollable **subject-by-subject attendance list** showing every course's attended/conducted classes, percentage, and per-subject bunk/recovery buffer directly on your home screen.
 - **WorkManager Shortage Alerts (`AttendanceSyncWorker.kt`, `AlertScheduler.kt`):** Periodic 12-hour background sync refreshes widget data and fires notifications when any subject drops below critical thresholds.
 - **In-App Auto-Updater (`AppUpdateChecker.kt`, `AppUpdateModal.kt`):** Checks GitHub Releases (`Sujal-GS/NMAMIT-Attendance-Tracker`) on launch and displays release notes with a direct APK download button when a newer version is available.
 
